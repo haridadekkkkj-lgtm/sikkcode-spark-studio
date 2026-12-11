@@ -70,10 +70,7 @@ function ModelsTab({ models, setModels, onPick }: { models: Model[]; setModels: 
           {models.map((m) => (
             <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-sm text-foreground">
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${m.apiKey ? "bg-online" : "bg-subtle"}`} />
-                  <span className="truncate">{m.name}</span>
-                </div>
+                <div className="truncate text-sm text-foreground">{m.name}</div>
                 <div className="mt-0.5 truncate font-mono text-xs text-subtle">{m.model ? `${m.model} · ` : ""}{m.baseUrl.replace(/^https?:\/\//, "")}{m.apiKey ? "" : " · sem chave"}</div>
               </div>
               <div className="flex gap-1">

@@ -136,7 +136,6 @@ function App() {
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger className={`${chipCls} min-w-0`}>
-                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${current?.apiKey ? "bg-online" : "bg-subtle"}`} />
                 <span className="max-w-36 truncate">{current?.name ?? "Sem modelo"}</span><ChevronDown size={14} strokeWidth={1.5} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className={menuCls}>
@@ -221,9 +220,6 @@ function App() {
             <span className="truncate text-sm text-muted-foreground">{chat?.title ?? "Nova conversa"}</span>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <span className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-              <span className={`h-1.5 w-1.5 rounded-full ${current?.apiKey ? "bg-online" : "bg-subtle"}`} />{"\n"}
-            </span>
             {artifacts.length > 0 && <button aria-label="Mostrar artefatos" onClick={() => setArt((a) => ({ ...a, open: !a.open }))} className={`${iconBtn} hidden lg:grid`}><PanelRight size={16} strokeWidth={1.5} /></button>}
           </div>
         </header>
