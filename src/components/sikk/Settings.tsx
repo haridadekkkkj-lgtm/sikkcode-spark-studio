@@ -98,12 +98,6 @@ function ModelsTab({ models, setModels, onPick }: { models: Model[]; setModels: 
             setModels(f.id ? models.map((x) => (x.id === f.id ? m : x)) : [...models, m]); onPick(m.id); setF(blank);
           }}>{f.id ? "Salvar" : <><Plus size={16} strokeWidth={1.5} />Adicionar</>}</button>
         </div>
-        <label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA
-          <textarea rows={6} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })}
-            placeholder="Responda em português, use TypeScript, explique pouco e mostre o código"
-            className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" />
-          <span className="mt-1.5 block text-subtle">Enviadas em toda conversa, junto com o modo escolhido</span>
-        </label>
       </div>
     </>
   );

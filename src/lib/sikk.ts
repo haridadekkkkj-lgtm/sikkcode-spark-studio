@@ -74,7 +74,7 @@ export function parseBlocks(s: string): Block[] {
 
 /** Ask the provider which model ids it serves; prefer one matching the given hint. */
 export async function resolveModelId(model: Model, signal?: AbortSignal): Promise<string> {
-  const r = await fetch(model.baseUrl.replace(/\/$/, "") + "/models", { signal, headers: { Authorization: `Bearer ${model.apiKey}` } });
+  const r = await fetch(model.baseUrl.replace(/\/$/, "") + "/models", { ...(signal ? { signal } : {}), headers: { Authorization: `Bearer ${model.apiKey}` } });
   if (!r.ok) throw new Error(`Não consegui listar os modelos (${r.status}). Confira a Base URL e a chave`);
   const j = await r.json();
   const ids: string[] = (j.data ?? j.models ?? []).map((x: { id?: string; name?: string } | string) => typeof x === "string" ? x : x.id ?? x.name ?? "").filter(Boolean);
