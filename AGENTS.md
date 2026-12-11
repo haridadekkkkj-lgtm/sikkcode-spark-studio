@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- SikkCode is client-only: BYOK models/profile in localStorage, chat calls OpenAI-compatible `/chat/completions` directly from browser (keys never touch our server).
