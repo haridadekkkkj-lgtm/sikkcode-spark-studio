@@ -2,14 +2,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Boxes, Check, ChevronDown, Code2, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_PROFILE, MODES, fileToDataUrl, parseBlocks, resolveModelId, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Profile } from "@/lib/sikk";
+import { DEFAULT_PROFILE, MODES, buildSystemPrompt, extractUrls, fileToDataUrl, parseBlocks, readWebsite, siteContext, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Profile } from "@/lib/sikk";
 import { AiAvatar, Kbd, UserAvatar } from "@/components/sikk/Avatar";
 import { Rich } from "@/components/sikk/Rich";
 import { Artifacts } from "@/components/sikk/Artifacts";
 import { Settings, type Tab } from "@/components/sikk/Settings";
+import { Splash } from "@/components/sikk/Splash";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "SikkCode v1" }, { name: "description", content: "Agente de desenvolvimento de IA com seus próprios modelos e chaves" }] }),
+  head: () => ({ meta: [
+    { title: "SikkCode v1 — seu agente de desenvolvimento" },
+    { name: "description", content: "Converse, gere e visualize sites com seus próprios modelos de IA e chaves de API." },
+    { property: "og:title", content: "SikkCode v1 — seu agente de desenvolvimento" },
+    { property: "og:description", content: "Converse, gere e visualize sites com seus próprios modelos de IA e chaves de API." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: App,
 });
 
@@ -26,6 +34,7 @@ function App() {
   const [mode, setMode] = useState("Build");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState("");
   const [settings, setSettings] = useState<{ open: boolean; tab: Tab }>({ open: false, tab: "models" });
   const [files, setFiles] = useState<{ name: string; text: string }[]>([]);
   const [imgs, setImgs] = useState<Img[]>([]);
@@ -52,7 +61,7 @@ function App() {
   }, []);
 
   function newChat() { setChatId(""); setInput(""); setFiles([]); setImgs([]); setSide(false); taRef.current?.focus(); }
-  const openSettings = (tab: Tab) => setSettings({ open: true, tab });
+  const openSettings = (tab: Tab) => { setSide(false); setSettings({ open: true, tab }); };
 
   async function send() {
     const text = input.trim();
@@ -68,28 +77,30 @@ function App() {
     setChatId(id); setInput(""); setFiles([]); setImgs([]); write("");
     if (!current) { write("Nenhum modelo configurado. Abra **Configurações → Modelos** e adicione o nome, a Base URL e a chave de API"); return; }
     if (!current.apiKey) { write(`O modelo **${current.name}** ainda não tem chave de API. Adicione em **Configurações → Modelos**`); return; }
+    if (!current.model) { write(`Escolha um modelo em **Configurações → Modelos → Buscar modelos**. O SikkCode não escolhe um ID por você.`); return; }
     setBusy(true); setArt((a) => ({ ...a, open: true }));
-    const sys = `Você é SikkCode v1, um agente de desenvolvimento de IA. Modo: ${mode}${mode === "Plan" ? " (planeje em passos antes de escrever código)" : ""}. Chame o usuário (${profile.userName}) de "${profile.aiCallsUser}". Coloque código em blocos markdown com a linguagem e o nome do arquivo, ex: \`\`\`tsx src/App.tsx${profile.instructions?.trim() ? `\n\nInstruções do usuário:\n${profile.instructions.trim()}` : ""}`;
-    const apiMsgs = [{ role: "system", content: sys }, ...history.map((m) => m.images?.length
-      ? { role: m.role, content: [{ type: "text", text: m.content || "Analise a imagem" }, ...m.images.map((im) => ({ type: "image_url", image_url: { url: im.url } }))] }
-      : { role: m.role, content: m.content })];
     abort.current = new AbortController();
     const sig = abort.current.signal;
-    const withId = async (force: boolean) => {
-      if (current.model && !force) return current;
-      const m = { ...current, model: await resolveModelId(current, sig) };
-      setModels((ms) => ms.map((x) => (x.id === m.id ? m : x)));
-      return m;
-    };
+    let contentForApi = full;
     try {
-      try { await streamChat(await withId(false), apiMsgs, write, sig); }
-      catch (e) {
-        if (!(e instanceof Error) || !/404|model_not_found|does not exist|não existe/i.test(e.message)) throw e;
-        await streamChat(await withId(true), apiMsgs, write, sig);
+      const urls = extractUrls(text);
+      if (urls.length) {
+        setPhase(urls.length === 1 ? "Lendo o link…" : `Lendo ${urls.length} links…`);
+        const pages = await Promise.allSettled(urls.map((url) => readWebsite(url, sig)));
+        pages.forEach((page, i) => {
+          const url = urls[i]!;
+          contentForApi += page.status === "fulfilled" ? siteContext(url, page.value) : `\n\nNão foi possível ler ${url}: ${page.reason instanceof Error ? page.reason.message : "erro desconhecido"}`;
+        });
+        setPhase("");
       }
+      const apiHistory = [...msgs, { ...userMsg, content: contentForApi }];
+      const apiMsgs = [{ role: "system", content: buildSystemPrompt(mode, profile) }, ...apiHistory.map((m) => m.images?.length
+        ? { role: m.role, content: [{ type: "text", text: m.content || "Analise a imagem" }, ...m.images.map((im) => ({ type: "image_url", image_url: { url: im.url } }))] }
+        : { role: m.role, content: m.content })];
+      await streamChat(current, apiMsgs, write, sig);
     }
     catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) write(`Não foi possível falar com ${current.name}. ${e instanceof Error ? e.message : ""}`); }
-    finally { setBusy(false); abort.current = null; }
+    finally { setBusy(false); setPhase(""); abort.current = null; }
   }
 
   const started = msgs.length > 0;
@@ -211,6 +222,7 @@ function App() {
 
   return (
     <div className="flex h-dvh bg-deep text-foreground">
+      <Splash />
       {sidebar}
       {side && <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={() => setSide(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -220,7 +232,7 @@ function App() {
             <span className="truncate text-sm text-muted-foreground">{chat?.title ?? "Nova conversa"}</span>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            {artifacts.length > 0 && <button aria-label="Mostrar artefatos" onClick={() => setArt((a) => ({ ...a, open: !a.open }))} className={`${iconBtn} hidden lg:grid`}><PanelRight size={16} strokeWidth={1.5} /></button>}
+            {artifacts.length > 0 && <button aria-label="Mostrar artefatos" title="Código e preview" onClick={() => setArt((a) => ({ ...a, open: !a.open }))} className={iconBtn}><PanelRight size={16} strokeWidth={1.5} /></button>}
           </div>
         </header>
         <div className="flex min-h-0 flex-1">
@@ -248,7 +260,7 @@ function App() {
                         <div className="mb-1 text-xs text-subtle">{m.role === "user" ? profile.userName : "SikkCode"}</div>
                         {m.images && <div className="mb-2 flex flex-wrap gap-2">{m.images.map((im, j) => <img key={j} src={im.url} alt={im.name} className="max-h-48 rounded-lg border border-border" />)}</div>}
                         {m.content ? <Rich text={m.content} onOpen={(code) => setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) })} />
-                          : <span className="font-mono text-xs text-subtle">gerando resposta…</span>}
+                          : <span className="font-mono text-xs text-subtle">{phase || "gerando resposta…"}</span>}
                       </div>
                     </div>
                   ))}
