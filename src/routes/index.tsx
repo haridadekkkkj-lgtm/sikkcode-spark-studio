@@ -222,7 +222,7 @@ function App() {
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <span className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-              <span className={`h-1.5 w-1.5 rounded-full ${current?.apiKey ? "bg-online" : "bg-subtle"}`} />{current?.apiKey ? "online" : "offline"}
+              <span className={`h-1.5 w-1.5 rounded-full ${current?.apiKey ? "bg-online" : "bg-subtle"}`} />{"\n"}
             </span>
             {artifacts.length > 0 && <button aria-label="Mostrar artefatos" onClick={() => setArt((a) => ({ ...a, open: !a.open }))} className={`${iconBtn} hidden lg:grid`}><PanelRight size={16} strokeWidth={1.5} /></button>}
           </div>
