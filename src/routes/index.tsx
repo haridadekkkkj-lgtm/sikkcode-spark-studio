@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Boxes, Check, ChevronDown, Code2, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_PROFILE, MODES, fileToDataUrl, parseBlocks, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Profile } from "@/lib/sikk";
+import { DEFAULT_PROFILE, MODES, fileToDataUrl, parseBlocks, resolveModelId, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Profile } from "@/lib/sikk";
 import { AiAvatar, Kbd, UserAvatar } from "@/components/sikk/Avatar";
 import { Rich } from "@/components/sikk/Rich";
 import { Artifacts } from "@/components/sikk/Artifacts";
@@ -69,12 +69,25 @@ function App() {
     if (!current) { write("Nenhum modelo configurado. Abra **Configurações → Modelos** e adicione o nome, a Base URL e a chave de API"); return; }
     if (!current.apiKey) { write(`O modelo **${current.name}** ainda não tem chave de API. Adicione em **Configurações → Modelos**`); return; }
     setBusy(true); setArt((a) => ({ ...a, open: true }));
-    const sys = `Você é SikkCode v1, um agente de desenvolvimento de IA. Modo: ${mode}${mode === "Plan" ? " (planeje em passos antes de escrever código)" : ""}. Chame o usuário (${profile.userName}) de "${profile.aiCallsUser}". Coloque código em blocos markdown com a linguagem e o nome do arquivo, ex: \`\`\`tsx src/App.tsx`;
+    const sys = `Você é SikkCode v1, um agente de desenvolvimento de IA. Modo: ${mode}${mode === "Plan" ? " (planeje em passos antes de escrever código)" : ""}. Chame o usuário (${profile.userName}) de "${profile.aiCallsUser}". Coloque código em blocos markdown com a linguagem e o nome do arquivo, ex: \`\`\`tsx src/App.tsx${profile.instructions?.trim() ? `\n\nInstruções do usuário:\n${profile.instructions.trim()}` : ""}`;
     const apiMsgs = [{ role: "system", content: sys }, ...history.map((m) => m.images?.length
       ? { role: m.role, content: [{ type: "text", text: m.content || "Analise a imagem" }, ...m.images.map((im) => ({ type: "image_url", image_url: { url: im.url } }))] }
       : { role: m.role, content: m.content })];
     abort.current = new AbortController();
-    try { await streamChat(current, apiMsgs, write, abort.current.signal); }
+    const sig = abort.current.signal;
+    const withId = async (force: boolean) => {
+      if (current.model && !force) return current;
+      const m = { ...current, model: await resolveModelId(current, sig) };
+      setModels((ms) => ms.map((x) => (x.id === m.id ? m : x)));
+      return m;
+    };
+    try {
+      try { await streamChat(await withId(false), apiMsgs, write, sig); }
+      catch (e) {
+        if (!(e instanceof Error) || !/404|model_not_found|does not exist|não existe/i.test(e.message)) throw e;
+        await streamChat(await withId(true), apiMsgs, write, sig);
+      }
+    }
     catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) write(`Não foi possível falar com ${current.name}. ${e instanceof Error ? e.message : ""}`); }
     finally { setBusy(false); abort.current = null; }
   }

@@ -64,7 +64,7 @@ function ModelsTab({ models, setModels, onPick }: { models: Model[]; setModels: 
   const ok = f.name && f.baseUrl && f.apiKey;
   return (
     <>
-      <Header title="Modelos" desc="Use sua própria chave com qualquer API compatível com OpenAI. As chaves ficam só neste navegador" />
+      <Header title="Modelos" desc="Informe a Base URL e a chave. O modelo da API é detectado sozinho. As chaves ficam só neste navegador" />
       {models.length > 0 && (
         <div className="mb-6 divide-y divide-border overflow-hidden rounded-xl border border-border">
           {models.map((m) => (
@@ -74,7 +74,7 @@ function ModelsTab({ models, setModels, onPick }: { models: Model[]; setModels: 
                   <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${m.apiKey ? "bg-online" : "bg-subtle"}`} />
                   <span className="truncate">{m.name}</span>
                 </div>
-                <div className="mt-0.5 truncate font-mono text-xs text-subtle">{m.model} · {m.baseUrl.replace(/^https?:\/\//, "")}{m.apiKey ? "" : " · sem chave"}</div>
+                <div className="mt-0.5 truncate font-mono text-xs text-subtle">{m.model ? `${m.model} · ` : ""}{m.baseUrl.replace(/^https?:\/\//, "")}{m.apiKey ? "" : " · sem chave"}</div>
               </div>
               <div className="flex gap-1">
                 <button aria-label={`Editar ${m.name}`} onClick={() => setF(m)} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Pencil size={16} strokeWidth={1.5} /></button>
@@ -87,18 +87,23 @@ function ModelsTab({ models, setModels, onPick }: { models: Model[]; setModels: 
       <div className="rounded-xl border border-border bg-panel-2/40 p-4">
         <div className="mb-4 text-sm text-foreground">{f.id ? "Editar modelo" : "Novo modelo"}</div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nome do modelo" placeholder="DeepSeek Chat" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-          <Field label="ID na API" placeholder="deepseek-chat" value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} />
+          <div className="sm:col-span-2"><Field label="Nome" placeholder="DeepSeek Chat" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
           <div className="sm:col-span-2"><Field label="Base URL da API" placeholder="https://api.deepseek.com/v1" value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} /></div>
           <div className="sm:col-span-2"><Field label="Chave de API" type="password" placeholder="sk-…" value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value })} /></div>
         </div>
         <div className="mt-4 flex justify-end gap-2">
           {f.id && <button className={btnCls} onClick={() => setF(blank)}>Cancelar</button>}
           <button disabled={!ok} className={primaryCls} onClick={() => {
-            const m = { ...f, model: f.model || f.name, id: f.id || crypto.randomUUID() };
+            const m = { ...f, model: f.baseUrl === models.find((x) => x.id === f.id)?.baseUrl ? f.model : "", id: f.id || crypto.randomUUID() };
             setModels(f.id ? models.map((x) => (x.id === f.id ? m : x)) : [...models, m]); onPick(m.id); setF(blank);
           }}>{f.id ? "Salvar" : <><Plus size={16} strokeWidth={1.5} />Adicionar</>}</button>
         </div>
+        <label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA
+          <textarea rows={6} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })}
+            placeholder="Responda em português, use TypeScript, explique pouco e mostre o código"
+            className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" />
+          <span className="mt-1.5 block text-subtle">Enviadas em toda conversa, junto com o modo escolhido</span>
+        </label>
       </div>
     </>
   );
@@ -159,6 +164,12 @@ function ProfileTab({ profile, setProfile }: { profile: Profile; setProfile: (p:
           <Field label="Seu nome" value={profile.userName} onChange={(e) => setProfile({ ...profile, userName: e.target.value })} />
           <Field label="Como a IA te chama" value={profile.aiCallsUser} onChange={(e) => setProfile({ ...profile, aiCallsUser: e.target.value })} />
         </div>
+        <label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA
+          <textarea rows={6} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })}
+            placeholder="Responda em português, use TypeScript, explique pouco e mostre o código"
+            className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" />
+          <span className="mt-1.5 block text-subtle">Enviadas em toda conversa, junto com o modo escolhido</span>
+        </label>
       </div>
     </>
   );
