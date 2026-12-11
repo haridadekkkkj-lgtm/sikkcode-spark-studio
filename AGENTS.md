@@ -30,3 +30,4 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - SikkCode is client-only: BYOK models/profile in localStorage, chat calls OpenAI-compatible `/chat/completions` directly from browser (keys never touch our server).
+- UI follows heydamir/unslop rules (see project memory); app split into src/lib/sikk.ts (state, parsing, streaming) and src/components/sikk/* (UI pieces).
