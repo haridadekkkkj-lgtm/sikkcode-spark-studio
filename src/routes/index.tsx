@@ -1,13 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Boxes, Check, ChevronDown, Code2, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, Boxes, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_PROFILE, MODES, buildSystemPrompt, extractUrls, fileToDataUrl, parseBlocks, readWebsite, siteContext, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Profile } from "@/lib/sikk";
+import { DEFAULT_PROFILE, MODES, buildSystemPrompt, extractUrls, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Profile } from "@/lib/sikk";
 import { AiAvatar, Kbd, UserAvatar } from "@/components/sikk/Avatar";
 import { Rich } from "@/components/sikk/Rich";
 import { Artifacts } from "@/components/sikk/Artifacts";
 import { Settings, type Tab } from "@/components/sikk/Settings";
 import { Splash } from "@/components/sikk/Splash";
+import { Button } from "@/components/ui/button";
+import { readAttachment } from "@/lib/attachments";
+import { generateImage } from "@/lib/images";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -38,6 +41,8 @@ function App() {
   const [settings, setSettings] = useState<{ open: boolean; tab: Tab }>({ open: false, tab: "models" });
   const [files, setFiles] = useState<{ name: string; text: string }[]>([]);
   const [imgs, setImgs] = useState<Img[]>([]);
+  const [attachmentError, setAttachmentError] = useState("");
+  const [attaching, setAttaching] = useState(0);
   const [side, setSide] = useState(false);
   const [art, setArt] = useState({ open: true, i: 0 });
   const abort = useRef<AbortController | null>(null);
@@ -49,7 +54,7 @@ function App() {
   const current = models.find((m) => m.id === sel) ?? models[0];
   const chat = chats.find((c) => c.id === chatId);
   const msgs = chat?.msgs ?? [];
-  const artifacts = useMemo(() => msgs.filter((m) => m.role === "assistant").flatMap((m) => parseBlocks(m.content).filter((b): b is CodeBlock => b.type === "code")), [msgs]);
+  const artifacts = useMemo(() => latestArtifacts(msgs.filter((m) => m.role === "assistant").flatMap((m) => parseBlocks(m.content).filter((b): b is CodeBlock => b.type === "code"))), [msgs]);
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
   useEffect(() => {
@@ -60,18 +65,35 @@ function App() {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
 
-  function newChat() { setChatId(""); setInput(""); setFiles([]); setImgs([]); setSide(false); taRef.current?.focus(); }
+  function newChat() { setChatId(""); setInput(""); setFiles([]); setImgs([]); setAttachmentError(""); setSide(false); taRef.current?.focus(); }
   const openSettings = (tab: Tab) => { setSide(false); setSettings({ open: true, tab }); };
+
+  async function attach(incoming: File[]) {
+    if (!incoming.length) return;
+    setAttaching((n) => n + 1); setAttachmentError("");
+    try {
+      const results = await Promise.allSettled(incoming.map(readAttachment));
+      const errors: string[] = [];
+      for (const result of results) {
+        if (result.status === "rejected") { errors.push(result.reason instanceof Error ? result.reason.message : "Não consegui ler o anexo."); continue; }
+        const value = result.value;
+        if (value.kind === "image") setImgs((old) => [...old, value.image]);
+        else setFiles((old) => [...old, value.file]);
+      }
+      setAttachmentError(errors.join("\n"));
+    } finally { setAttaching((n) => n - 1); }
+  }
 
   async function send() {
     const text = input.trim();
-    if ((!text && !files.length && !imgs.length) || busy) return;
+    if ((!text && !files.length && !imgs.length) || busy || attaching) return;
+    if (mode === "Imagem" && imgs.length) { setAttachmentError("O modo Imagem cria imagens a partir de texto; edição de imagens não é suportada por este botão."); return; }
     const full = text + files.map((a) => `\n\n\`\`\`${a.name}\n${a.text}\n\`\`\``).join("");
     const userMsg: Msg = { role: "user", content: full, images: imgs.length ? imgs : undefined };
     const id = chatId || crypto.randomUUID();
     const history = [...msgs, userMsg];
-    const write = (content: string) => setChats((cs) => {
-      const c: Chat = { id, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, { role: "assistant", content }] };
+    const write = (content: string, images?: Img[]) => setChats((cs) => {
+      const c: Chat = { id, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, { role: "assistant", content, ...(images?.length ? { images } : {}) }] };
       return [c, ...cs.filter((x) => x.id !== id)];
     });
     setChatId(id); setInput(""); setFiles([]); setImgs([]); write("");
@@ -83,12 +105,19 @@ function App() {
     const sig = abort.current.signal;
     let contentForApi = full;
     try {
+      if (mode === "Imagem") {
+        setPhase("Gerando imagem…");
+        const images = await generateImage(current, full, sig);
+        write("", images);
+        return;
+      }
       const urls = extractUrls(text);
       if (urls.length) {
         setPhase(urls.length === 1 ? "Lendo o link…" : `Lendo ${urls.length} links…`);
         const pages = await Promise.allSettled(urls.map((url) => readWebsite(url, sig)));
         pages.forEach((page, i) => {
-          const url = urls[i]!;
+          const url = urls[i];
+          if (!url) return;
           contentForApi += page.status === "fulfilled" ? siteContext(url, page.value) : `\n\nNão foi possível ler ${url}: ${page.reason instanceof Error ? page.reason.message : "erro desconhecido"}`;
         });
         setPhase("");
@@ -106,7 +135,7 @@ function App() {
   const started = msgs.length > 0;
 
   const prompt = (
-    <div className="w-full max-w-3xl">
+    <div className="w-full max-w-3xl" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void attach(Array.from(e.dataTransfer.files)); } }}>
       <div className="rounded-2xl border border-border bg-panel transition-colors focus-within:border-white/15">
         {(files.length > 0 || imgs.length > 0) && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
@@ -126,9 +155,10 @@ function App() {
         )}
         <textarea ref={taRef} value={input} onChange={(e) => setInput(e.target.value)} rows={started ? 1 : 3}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-          onPaste={async (e) => {
-            const fs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
-            if (fs.length) { e.preventDefault(); const r = await Promise.all(fs.map(async (f) => ({ name: f.name, url: await fileToDataUrl(f) }))); setImgs((x) => [...x, ...r]); }
+          aria-label="Mensagem"
+          onPaste={(e) => {
+            const pasted = Array.from(e.clipboardData.files);
+            if (pasted.length) { e.preventDefault(); void attach(pasted); }
           }}
           placeholder="Pergunte qualquer coisa, cole código ou digite / para comandos"
           className="block max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-sm leading-6 text-foreground outline-hidden placeholder:text-subtle" />
@@ -163,22 +193,22 @@ function App() {
             </DropdownMenu>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
-            <button aria-label="Anexar arquivo de código" title="Anexar arquivo" className={iconBtn} onClick={() => fileRef.current?.click()}><Paperclip size={16} strokeWidth={1.5} /></button>
-            <button aria-label="Adicionar imagem" title="Adicionar imagem" className={iconBtn} onClick={() => imgRef.current?.click()}><ImagePlus size={16} strokeWidth={1.5} /></button>
+            <Button variant="ghost" size="icon" aria-label="Anexar arquivo" title="Anexar arquivo" className={iconBtn} disabled={attaching > 0} onClick={() => fileRef.current?.click()}><Paperclip size={16} strokeWidth={1.5} /></Button>
+            <Button variant="ghost" size="icon" aria-label="Adicionar imagem" title="Adicionar imagem" className={iconBtn} disabled={attaching > 0} onClick={() => imgRef.current?.click()}><ImagePlus size={16} strokeWidth={1.5} /></Button>
             {busy
               ? <button aria-label="Parar" onClick={() => abort.current?.abort()} className="ml-1 grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Square size={12} strokeWidth={1.5} fill="currentColor" /></button>
-              : <button aria-label="Enviar" onClick={send} disabled={!input.trim() && !files.length && !imgs.length} className="ml-1 grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-30"><ArrowUp size={16} strokeWidth={1.5} /></button>}
-            <input ref={fileRef} type="file" multiple hidden onChange={async (e) => {
-              const r = await Promise.all(Array.from(e.target.files ?? []).map(async (f) => ({ name: f.name, text: (await f.text()).slice(0, 50000) })));
-              setFiles((x) => [...x, ...r]); e.target.value = "";
+              : <Button size="icon" aria-label="Enviar" onClick={send} disabled={attaching > 0 || (!input.trim() && !files.length && !imgs.length)} className="ml-1 grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-30"><ArrowUp size={16} strokeWidth={1.5} /></Button>}
+            <input ref={fileRef} aria-label="Arquivo para anexar" type="file" multiple className="sr-only" onChange={(e) => {
+              const incoming = Array.from(e.target.files ?? []); e.target.value = ""; void attach(incoming);
             }} />
-            <input ref={imgRef} type="file" accept="image/*" multiple hidden onChange={async (e) => {
-              const r = await Promise.all(Array.from(e.target.files ?? []).map(async (f) => ({ name: f.name, url: await fileToDataUrl(f) })));
-              setImgs((x) => [...x, ...r]); e.target.value = "";
+            <input ref={imgRef} aria-label="Imagem para anexar" type="file" accept="image/*" multiple className="sr-only" onChange={(e) => {
+              const incoming = Array.from(e.target.files ?? []); e.target.value = ""; void attach(incoming);
             }} />
           </div>
         </div>
       </div>
+      {attaching > 0 && <p role="status" className="mt-2 text-xs text-muted-foreground">Lendo anexos…</p>}
+      {attachmentError && <p role="alert" className="mt-2 whitespace-pre-wrap text-sm text-destructive">{attachmentError}</p>}
       <div className="mt-2 hidden items-center justify-center gap-4 text-xs text-subtle sm:flex">
         <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> enviar</span>
         <span className="flex items-center gap-1.5"><Kbd>⇧</Kbd><Kbd>↵</Kbd> nova linha</span>
@@ -251,16 +281,17 @@ function App() {
             </main>
           ) : (
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex-1 overflow-y-auto px-4">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4">
                 <div className="mx-auto flex max-w-3xl flex-col gap-8 py-8">
                   {msgs.map((m, i) => (
-                    <div key={i} className="flex gap-4 fade-in">
+                    <div key={i} className="flex gap-3 sm:gap-4 fade-in">
                       {m.role === "user" ? <UserAvatar src={profile.userImage} name={profile.userName} /> : <AiAvatar src={profile.aiImage} />}
                       <div className="min-w-0 flex-1 pt-0.5">
                         <div className="mb-1 text-xs text-subtle">{m.role === "user" ? profile.userName : "SikkCode"}</div>
-                        {m.images && <div className="mb-2 flex flex-wrap gap-2">{m.images.map((im, j) => <img key={j} src={im.url} alt={im.name} className="max-h-48 rounded-lg border border-border" />)}</div>}
+                        {m.images && <div className="mb-2 flex flex-wrap gap-2">{m.images.map((im, j) => <img key={j} src={im.url} alt={im.name} className="max-h-72 max-w-full rounded-lg border border-border object-contain" />)}</div>}
+                        {m.role === "assistant" && m.images?.map((im, j) => <Button key={j} variant="ghost" size="sm" asChild><a href={im.url} download={im.name} target="_blank" rel="noopener noreferrer"><Download />Baixar imagem</a></Button>)}
                         {m.content ? <Rich text={m.content} onOpen={(code) => setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) })} />
-                          : <span className="font-mono text-xs text-subtle">{phase || "gerando resposta…"}</span>}
+                          : !m.images?.length && <span className="font-mono text-xs text-subtle">{phase || "gerando resposta…"}</span>}
                       </div>
                     </div>
                   ))}

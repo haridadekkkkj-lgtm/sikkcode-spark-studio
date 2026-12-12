@@ -152,15 +152,24 @@ function MarketTab({ setDraft, setTab }: { setDraft: (draft: Draft) => void; set
 }
 
 function ImagePicker({ label, value, onChange, preview }: { label: string; value: string; onChange: (v: string) => void; preview: React.ReactNode }) {
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   return (
     <div className="flex items-center gap-4">
       {preview}
       <div className="min-w-0">
         <div className="text-sm text-foreground">{label}</div>
         <div className="mt-2 flex flex-wrap gap-2">
-          <label className={`${btnCls} cursor-pointer`}><Upload size={14} strokeWidth={1.5} />Enviar imagem<input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; if (f) onChange(await fileToDataUrl(f, 256)); e.target.value = ""; }} /></label>
+          <label className={`${btnCls} cursor-pointer`}><Upload size={14} strokeWidth={1.5} />{loading ? "Lendo…" : "Enviar imagem"}<input aria-label={`Imagem: ${label}`} type="file" accept="image/*" disabled={loading} className="sr-only" onChange={async (e) => {
+            const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+            setLoading(true); setError("");
+            try { onChange(await fileToDataUrl(f, 256)); }
+            catch (err) { setError(err instanceof Error ? err.message : "Não consegui abrir a imagem."); }
+            finally { setLoading(false); }
+          }} /></label>
           {value && <button className={btnCls} onClick={() => onChange("")}>Remover</button>}
         </div>
+        {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
       </div>
     </div>
   );

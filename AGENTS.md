@@ -31,3 +31,7 @@ use the editor.
 
 - SikkCode is client-only: BYOK models/profile in localStorage, chat calls OpenAI-compatible `/chat/completions` directly from browser (keys never touch our server).
 - UI follows heydamir/unslop rules (see project memory); app split into src/lib/sikk.ts (state, parsing, streaming) and src/components/sikk/* (UI pieces).
+
+- Browser-only attachment parsing lives in src/lib/attachments.ts (PDF/DOCX/text/image); reject unreadable files instead of silently sending binary or truncated data.
+- Browser-only image generation calls the explicitly selected BYOK model through /images/generations; never substitute a model or send provider keys to app servers.
+- Generated HTML/React previews use src/lib/preview.ts with current file versions, Babel transpilation, explicit browser dependencies and sandboxed frames, including new-tab previews, to protect local credentials.

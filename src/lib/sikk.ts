@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+export { buildPreviewDocument, canPreview, latestArtifacts } from "./preview";
 
 export type Model = { id: string; name: string; baseUrl: string; apiKey: string; model: string };
 export type Img = { name: string; url: string };
@@ -10,6 +11,7 @@ export const DEFAULT_PROFILE: Profile = { aiImage: "", userImage: "", userName: 
 export const MODES = [
   { id: "Build", hint: "Escreve e altera código" },
   { id: "Plan", hint: "Planeja antes de codar" },
+  { id: "Imagem", hint: "Gera imagens com o modelo escolhido" },
   { id: "Custom", hint: "Sem instruções extras" },
 ];
 export const PROVIDERS = [
@@ -26,7 +28,11 @@ export const UNSLOP_RULES = `Ao criar ou alterar sites e interfaces, siga estas 
 - Use ícones vetoriais SVG reais e consistentes, preferencialmente Lucide; nunca use estrela ou asterisco como avatar da IA.
 - Use espaçamentos múltiplos de 4px, hierarquia tipográfica clara, sentence case e títulos sem tamanho exagerado.
 - Organize navegação e abas com rótulos claros e estados ativos visíveis; não deixe uma sequência solta de botões.
-- Entregue HTML completo e funcional quando pedirem um site, com CSS e JavaScript necessários e layout adaptado a telas pequenas.`;
+- Escolha composição, imagens relevantes, tipografia e hierarquia específicas para o negócio; não entregue uma sequência de cartões genéricos. Use fotografias/imagens enviadas como conteúdo principal quando fizer sentido, nunca invente URLs de imagens geradas.
+- Entregue sites completos, com estados, navegação e botões funcionais, adaptados a telas pequenas, sem texto sobreposto ou páginas vazias.
+- Para HTML, inclua todo CSS/JS necessário. Para React, entregue App.tsx com export default e todos os arquivos locais em blocos separados com seus nomes. O preview suporta React, TypeScript, CSS, Tailwind e lucide-react; não depende de Next.js, servidor ou pacotes não fornecidos.
+- Ao alterar um site, entregue o arquivo inteiro atualizado, não diffs nem trechos soltos. Preserve imagens e funcionalidades existentes.
+- Referências lidas como texto não são capturas visuais. Não afirme ter visto o design nem validado num navegador. Use imagens anexadas como referência visual real.`;
 
 export function buildSystemPrompt(mode: string, profile: Profile) {
   return `Você é SikkCode v1, um agente de desenvolvimento de IA. Modo: ${mode}${mode === "Plan" ? " (planeje em passos antes de escrever código)" : ""}. Chame o usuário (${profile.userName}) de "${profile.aiCallsUser}". Coloque código em blocos markdown com a linguagem e o nome do arquivo, ex: \`\`\`html index.html.
@@ -53,16 +59,22 @@ export function useStored<T>(key: string, init: T) {
 export function fileToDataUrl(file: File, max = 1024): Promise<string> {
   return new Promise((res, rej) => {
     const img = new Image();
+    const url = URL.createObjectURL(file);
+    const fail = () => { URL.revokeObjectURL(url); rej(new Error(`${file.name}: não consegui abrir esta imagem. Tente PNG, JPEG ou WebP.`)); };
     img.onload = () => {
+      window.clearTimeout(timer);
       const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      res(c.toDataURL("image/jpeg", 0.85));
+      const context = c.getContext("2d");
+      if (!context) { fail(); return; }
+      try { context.drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/webp", 0.88)); }
+      catch { fail(); }
+      finally { URL.revokeObjectURL(url); }
     };
-    img.onerror = rej;
-    img.src = URL.createObjectURL(file);
+    img.onerror = () => { window.clearTimeout(timer); fail(); };
+    const timer = window.setTimeout(fail, 15000);
+    img.src = url;
   });
 }
 
@@ -155,29 +167,3 @@ export async function streamChat(model: Model, messages: unknown[], onText: (t: 
   return acc;
 }
 
-export function canPreview(block: CodeBlock) {
-  return ["html", "htm", "svg", "xml"].includes(block.lang.toLowerCase()) || /<(!doctype|html|body|svg|main|section|div|h1)\b/i.test(block.code);
-}
-
-/** Build an isolated preview from the active HTML/SVG plus CSS and JS artifacts. */
-export function buildPreviewDocument(items: CodeBlock[], active: number) {
-  const selected = items[Math.min(Math.max(active, 0), items.length - 1)] ?? items[0];
-  const current = selected && canPreview(selected) ? selected : items.find(canPreview) ?? selected;
-  if (!current) return "";
-  const code = current.code.trim();
-  const isSvg = current.lang.toLowerCase() === "svg" || /^<svg\b/i.test(code);
-  let doc = isSvg
-    ? `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${code}</body></html>`
-    : /<(?:!doctype|html)\b/i.test(code)
-      ? code
-      : `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${code}</body></html>`;
-  const css = items.filter((item) => item !== current && item.lang.toLowerCase() === "css").map((item) => item.code).join("\n");
-  const js = items.filter((item) => item !== current && ["js", "javascript"].includes(item.lang.toLowerCase())).map((item) => item.code).join("\n");
-  if (css) doc = doc.includes("</head>") ? doc.replace("</head>", `<style>${css}</style></head>`) : `<style>${css}</style>${doc}`;
-  if (/class\s*=/.test(doc) && !/cdn\.tailwindcss\.com/.test(doc)) {
-    doc = doc.includes("</head>") ? doc.replace("</head>", `<script src="https://cdn.tailwindcss.com"></script></head>`) : doc;
-  }
-  if (js) doc = doc.includes("</body>") ? doc.replace("</body>", `<script>${js.replace(/<\/script/gi, "<\\/script")}</script></body>`) : `${doc}<script>${js.replace(/<\/script/gi, "<\\/script")}</script>`;
-  if (isSvg) doc = doc.replace("<head>", `<head><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff}svg{max-width:100%;height:auto}</style>`);
-  return doc;
-}

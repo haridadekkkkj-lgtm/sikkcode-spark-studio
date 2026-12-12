@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPreviewDocument, buildSystemPrompt, canPreview, extractUrls, parseModelIds, type CodeBlock } from "./sikk";
+import { buildPreviewDocument, buildSystemPrompt, canPreview, extractUrls, latestArtifacts, parseModelIds, type CodeBlock } from "./sikk";
 
 const code = (lang: string, file: string, source: string): CodeBlock => ({ type: "code", lang, file, code: source });
 
@@ -29,6 +29,30 @@ describe("leitura de links", () => {
 });
 
 describe("preview", () => {
+  it("prepara componentes React e arquivos TSX para execução", () => {
+    const block = code("tsx", "App.tsx", 'export default function App(){return <h1>Site React</h1>}');
+    expect(canPreview(block)).toBe(true);
+    const doc = buildPreviewDocument([block], 0);
+    expect(doc).toContain("Babel.transform");
+    expect(doc).toContain("ReactDOM.createRoot");
+    expect(doc).toContain("App.tsx");
+  });
+
+  it("substitui arquivos antigos em vez de duplicar CSS e JavaScript", () => {
+    const old = code("css", "style.css", "old");
+    const updated = code("css", "style.css", "new");
+    expect(latestArtifacts([old, updated])).toEqual([updated]);
+  });
+
+  it("incorpora arquivos locais sem requisitar URLs inexistentes", () => {
+    const doc = buildPreviewDocument([
+      code("html", "index.html", '<html><head><link rel="stylesheet" href="style.css"></head><body><script src="app.js"></script></body></html>'),
+      code("css", "style.css", "body{margin:0}"), code("js", "app.js", "window.ready=true"),
+    ], 0);
+    expect(doc).not.toContain('href="style.css"');
+    expect(doc).not.toContain('src="app.js"');
+    expect(doc.match(/window.ready=true/g)).toHaveLength(1);
+  });
   it("monta HTML com CSS e JavaScript dos outros artefatos", () => {
     const doc = buildPreviewDocument([
       code("html", "index.html", "<main class=\"p-4\">Olá</main>"),

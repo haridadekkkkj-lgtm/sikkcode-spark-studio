@@ -1,48 +1,60 @@
 import { useMemo, useState } from "react";
-import { Code2, ExternalLink, Eye, FileCode2, RotateCw, X } from "lucide-react";
+import { Code2, Download, ExternalLink, Eye, FileCode2, Monitor, RotateCw, Smartphone, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { buildPreviewDocument, canPreview, type CodeBlock } from "@/lib/sikk";
 import { CopyButton } from "./Rich";
 
-const iconBtn = "grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground";
+const iconBtn = "grid h-8 w-8 place-items-center rounded-md p-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
 export function Artifacts({ items, active, setActive, onClose }: { items: CodeBlock[]; active: number; setActive: (i: number) => void; onClose: () => void }) {
   const [view, setView] = useState<"code" | "preview">("preview");
   const [version, setVersion] = useState(0);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const cur = items[Math.min(active, items.length - 1)] ?? items[0];
   const previewable = items.some(canPreview);
   const doc = useMemo(() => buildPreviewDocument(items, active), [items, active]);
   if (!cur) return null;
 
   function openPreview() {
-    const blob = new Blob([doc], { type: "text/html" });
+    const escaped = doc.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const isolated = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preview — SikkCode</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}iframe{display:block}</style></head><body><iframe sandbox="allow-scripts allow-forms allow-modals allow-popups" srcdoc="${escaped}"></iframe></body></html>`;
+    const blob = new Blob([isolated], { type: "text/html" });
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank", "noopener,noreferrer");
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
+  function download() {
+    if (!cur) return;
+    const url = URL.createObjectURL(new Blob([cur.code], { type: "text/plain" }));
+    const link = document.createElement("a"); link.href = url; link.download = cur.file || `arquivo.${cur.lang}`; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   return (
-    <aside className="fixed inset-0 z-50 flex min-w-0 flex-col border-l border-border bg-panel lg:static lg:z-auto lg:flex lg:w-[46%] lg:max-w-[760px]">
+    <aside aria-label="Artefatos" className="fixed inset-0 z-50 flex min-h-0 min-w-0 flex-col border-l border-border bg-panel lg:static lg:z-auto lg:w-[46%] lg:max-w-[760px] lg:shrink-0">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-3">
         <span className="text-sm text-foreground">Artefatos <span className="font-mono text-xs text-subtle">{items.length}</span></span>
-        <button aria-label="Fechar artefatos" onClick={onClose} className={iconBtn}><X size={16} strokeWidth={1.5} /></button>
+        <Button variant="ghost" size="icon" aria-label="Fechar artefatos" onClick={onClose} className={iconBtn}><X size={16} strokeWidth={1.5} /></Button>
       </div>
       <div role="tablist" aria-label="Arquivos gerados" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 py-2">
         {items.map((a, i) => (
-          <button role="tab" aria-selected={i === active} key={i} onClick={() => setActive(i)}
+          <Button variant="ghost" role="tab" aria-selected={i === active} key={i} onClick={() => setActive(i)}
             className={`flex h-8 shrink-0 items-center gap-2 rounded-md px-3 font-mono text-xs transition-colors ${i === active ? "bg-panel-2 text-foreground shadow-[inset_0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground"}`}>
             <FileCode2 size={14} strokeWidth={1.5} />{a.file || `${a.lang}-${i + 1}`}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
         <div role="tablist" aria-label="Modo de visualização" className="flex rounded-lg border border-border bg-deep p-0.5">
-          <button role="tab" aria-selected={view === "code"} onClick={() => setView("code")} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs ${view === "code" ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}><Code2 size={14} strokeWidth={1.5} />Código</button>
-          <button role="tab" aria-selected={view === "preview"} disabled={!previewable} onClick={() => setView("preview")} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs disabled:opacity-40 ${view === "preview" ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}><Eye size={14} strokeWidth={1.5} />Preview</button>
+          <Button variant="ghost" role="tab" aria-selected={view === "code"} onClick={() => setView("code")} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs ${view === "code" ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}><Code2 size={14} strokeWidth={1.5} />Código</Button>
+          <Button variant="ghost" role="tab" aria-selected={view === "preview"} disabled={!previewable} onClick={() => setView("preview")} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs disabled:opacity-40 ${view === "preview" ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}><Eye size={14} strokeWidth={1.5} />Preview</Button>
         </div>
         <div className="flex items-center gap-1">
-          {view === "code" ? <CopyButton text={cur.code} /> : <>
-            <button aria-label="Atualizar preview" title="Atualizar preview" onClick={() => setVersion((v) => v + 1)} className={iconBtn}><RotateCw size={15} strokeWidth={1.5} /></button>
-            <button aria-label="Abrir preview em nova guia" title="Abrir em nova guia" onClick={openPreview} className={iconBtn}><ExternalLink size={15} strokeWidth={1.5} /></button>
+          {view === "code" ? <><CopyButton text={cur.code} /><Button variant="ghost" size="icon" aria-label="Baixar arquivo" title="Baixar arquivo" onClick={download} className={iconBtn}><Download /></Button></> : <>
+            <Button variant="ghost" size="icon" aria-label="Alternar tamanho do preview" title={device === "desktop" ? "Tela de celular" : "Tela de computador"} onClick={() => setDevice((d) => d === "desktop" ? "mobile" : "desktop")} className={iconBtn}>{device === "desktop" ? <Smartphone /> : <Monitor />}</Button>
+            <Button variant="ghost" size="icon" aria-label="Atualizar preview" title="Atualizar preview" onClick={() => setVersion((v) => v + 1)} className={iconBtn}><RotateCw size={15} strokeWidth={1.5} /></Button>
+            <Button variant="ghost" size="icon" aria-label="Abrir preview em nova guia" title="Abrir em nova guia" onClick={openPreview} className={iconBtn}><ExternalLink size={15} strokeWidth={1.5} /></Button>
           </>}
         </div>
       </div>
@@ -52,7 +64,9 @@ export function Artifacts({ items, active, setActive, onClose }: { items: CodeBl
           <pre className="px-4 pb-4 pt-2 font-mono text-[12.5px] leading-6 text-foreground/90"><code>{cur.code}</code></pre>
         </div>
       ) : (
-        <iframe key={`${active}-${version}-${doc.length}`} title="Preview do site gerado" srcDoc={doc} sandbox="allow-scripts allow-forms allow-modals allow-popups" className="min-h-0 flex-1 border-0 bg-preview" />
+        <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-deep">
+          <iframe key={`${active}-${version}`} title="Preview do site gerado" srcDoc={doc} sandbox="allow-scripts allow-forms allow-modals allow-popups" className={`h-full min-h-0 border-0 bg-preview ${device === "mobile" ? "w-[390px] max-w-full" : "w-full"}`} />
+        </div>
       )}
     </aside>
   );
