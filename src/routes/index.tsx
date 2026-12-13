@@ -1,14 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Boxes, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, Boxes, Brain, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plug, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, extractUrls, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
-import { DEFAULT_CONNECTORS, type Connectors } from "@/lib/connectors";
+import { DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, contrastForeground, extractUrls, hexToOklch, isSiteRequest, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, wantsWebSearch, type Chat, type CodeBlock, type Img, type MediaResult, type MemoryEntry, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
+import { DEFAULT_CONNECTORS, collectMedia, searchWeb, wantsImagesForSite, wantsMedia, type Connectors } from "@/lib/connectors";
 import { AiAvatar, Kbd, UserAvatar } from "@/components/sikk/Avatar";
 import { Rich } from "@/components/sikk/Rich";
 import { Artifacts } from "@/components/sikk/Artifacts";
 import { Settings, type Tab } from "@/components/sikk/Settings";
 import { Splash } from "@/components/sikk/Splash";
+import { Activity } from "@/components/sikk/Activity";
+import { MediaCards } from "@/components/sikk/MediaCards";
+import { MemoryBrain } from "@/components/sikk/MemoryBrain";
 import { Button } from "@/components/ui/button";
 import { readAttachment } from "@/lib/attachments";
 import { generateImage } from "@/lib/images";
@@ -36,6 +39,7 @@ function App() {
   const [connectors, setConnectors] = useStored<Connectors>("sk.connectors", DEFAULT_CONNECTORS);
   const [sel, setSel] = useStored<string>("sk.sel", "");
   const [chats, setChats] = useStored<Chat[]>("sk.chats", []);
+  const [memories, setMemories] = useStored<MemoryEntry[]>("sk.memories", []);
   const [chatId, setChatId] = useState<string>("");
   const [mode, setMode] = useState("Build");
   const [input, setInput] = useState("");
@@ -47,6 +51,10 @@ function App() {
   const [attachmentError, setAttachmentError] = useState("");
   const [attaching, setAttaching] = useState(0);
   const [side, setSide] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const [brain, setBrain] = useState(false);
+  const [step, setStep] = useState(0);
+  const [kind, setKind] = useState<"chat" | "site" | "image">("chat");
   const [art, setArt] = useState({ open: true, i: 0 });
   const abort = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -57,9 +65,32 @@ function App() {
   const current = models.find((m) => m.id === sel) ?? models[0];
   const chat = chats.find((c) => c.id === chatId);
   const msgs = chat?.msgs ?? [];
-  const artifacts = useMemo(() => latestArtifacts(msgs.filter((m) => m.role === "assistant").flatMap((m) => parseBlocks(m.content).filter((b): b is CodeBlock => b.type === "code"))), [msgs]);
+  const artifacts = useMemo(() => latestArtifacts(msgs.filter((m) => m.role === "assistant").flatMap((m) => parseBlocks(m.content).filter((b): b is CodeBlock => b.type === "code" && b.lang.toLowerCase() !== "sikk-questions"))), [msgs]);
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--primary", hexToOklch(preferences.primary));
+    root.style.setProperty("--primary-foreground", contrastForeground(preferences.primary));
+    root.style.setProperty("--secondary", hexToOklch(preferences.secondary));
+    root.style.setProperty("--secondary-foreground", contrastForeground(preferences.secondary));
+  }, [preferences.primary, preferences.secondary]);
+  // O painel de artefatos cobre a tela inteira abaixo de lg; no celular ele começa fechado.
+  useEffect(() => { if (window.innerWidth < 1024) setArt((a) => ({ ...a, open: false })); }, []);
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 640);
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  // A caixa cresce com o texto digitado para nenhuma linha ficar escondida.
+  useEffect(() => {
+    const ta = taRef.current;
+    if (!ta) return;
+    const hasChat = msgs.length > 0;
+    ta.style.height = "auto";
+    ta.style.height = `${Math.min(Math.max(ta.scrollHeight, hasChat ? 48 : narrow ? 56 : 96), 240)}px`;
+  }, [input, msgs.length, narrow]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); newChat(); }
@@ -95,18 +126,25 @@ function App() {
     const userMsg: Msg = { role: "user", content: full, images: imgs.length ? imgs : undefined };
     const id = chatId || crypto.randomUUID();
     const history = [...msgs, userMsg];
-    const write = (content: string, images?: Img[]) => setChats((cs) => {
-      const c: Chat = { id, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, { role: "assistant", content, ...(images?.length ? { images } : {}) }] };
+    const write = (content: string, images?: Img[], media?: MediaResult[]) => setChats((cs) => {
+      const c: Chat = { id, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, { role: "assistant", content, ...(images?.length ? { images } : {}), ...(media?.length ? { media } : {}) }] };
       return [c, ...cs.filter((x) => x.id !== id)];
     });
     setChatId(id); setInput(""); setFiles([]); setImgs([]); write("");
     if (!current) { write("Nenhum modelo configurado. Abra **Configurações → Modelos** e adicione o nome, a Base URL e a chave de API"); return; }
     if (!current.apiKey) { write(`O modelo **${current.name}** ainda não tem chave de API. Adicione em **Configurações → Modelos**`); return; }
     if (!current.model) { write(`Escolha um modelo em **Configurações → Modelos → Buscar modelos**. O SikkCode não escolhe um ID por você.`); return; }
-    setBusy(true); setArt((a) => ({ ...a, open: true }));
+    if (/\b(lembre|guarde|memorize|anote)\b[^\n]{0,24}\b(dist[oó]|isso|esta|este)\b/i.test(text)) {
+      const saved = text.replace(/^\s*\b(lembre|guarde|memorize|anote)\b[^\n]{0,24}\b(dist[oó]|isso|esta|este)\b[:,]?\s*/i, "").trim() || text;
+      setMemories((old) => [...old, { id: crypto.randomUUID(), text: saved, created: Date.now() }]);
+    }
+    setBusy(true); setStep(0);
     abort.current = new AbortController();
     const sig = abort.current.signal;
     let contentForApi = full;
+    let media: MediaResult[] = [];
+    const site = isSiteRequest(text);
+    setKind(mode === "Imagem" ? "image" : site ? "site" : "chat");
     try {
       if (mode === "Imagem") {
         setPhase("Gerando imagem…");
@@ -125,14 +163,28 @@ function App() {
         });
         setPhase("");
       }
+      if (wantsMedia(text) || (site && wantsImagesForSite(text))) {
+        setPhase("Buscando referências nos conectores…");
+        const collected = await collectMedia(full, connectors, sig, site && !wantsMedia(text));
+        media = collected.results;
+        contentForApi += collected.context;
+        if (collected.errors.length) contentForApi += `\n\nFalhas nos conectores: ${collected.errors.join(" ")}`;
+        setPhase("");
+      }
+      if (preferences.webSearch && wantsWebSearch(text)) {
+        setPhase("Pesquisando na web…");
+        try { contentForApi += await searchWeb(text, sig); } catch { /* a pesquisa não é obrigatória */ }
+        setPhase("");
+      }
+      setStep(1);
       const apiHistory = [...msgs, { ...userMsg, content: contentForApi }];
-      const apiMsgs = [{ role: "system", content: buildSystemPrompt(mode, profile) }, ...apiHistory.map((m) => m.images?.length
+      const apiMsgs = [{ role: "system", content: buildSystemPrompt(mode, profile, preferences, memories) }, ...apiHistory.map((m) => m.images?.length
         ? { role: m.role, content: [{ type: "text", text: m.content || "Analise a imagem" }, ...m.images.map((im) => ({ type: "image_url", image_url: { url: im.url } }))] }
         : { role: m.role, content: m.content })];
-      await streamChat(current, apiMsgs, write, sig);
+      await streamChat(current, apiMsgs, (t) => { setStep((s) => (t.includes("```") ? Math.max(s, 3) : Math.max(s, 2))); write(t, undefined, media); }, sig);
     }
     catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) write(`Não foi possível falar com ${current.name}. ${e instanceof Error ? e.message : ""}`); }
-    finally { setBusy(false); setPhase(""); abort.current = null; }
+    finally { setBusy(false); setPhase(""); setStep(0); abort.current = null; }
   }
 
   const started = msgs.length > 0;
@@ -163,7 +215,7 @@ function App() {
             const pasted = Array.from(e.clipboardData.files);
             if (pasted.length) { e.preventDefault(); void attach(pasted); }
           }}
-          placeholder="Pergunte qualquer coisa, cole código ou digite / para comandos"
+          placeholder={narrow ? "Pergunte qualquer coisa" : "Pergunte qualquer coisa, cole código ou digite / para comandos"}
           className="block max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-sm leading-6 text-foreground outline-hidden placeholder:text-subtle" />
         <div className="flex items-center justify-between gap-2 p-2">
           <div className="flex min-w-0 items-center gap-0.5">
@@ -244,6 +296,10 @@ function App() {
         ))}
       </nav>
       <div className="border-t border-border p-3">
+        <div className="mb-1 flex gap-1">
+          <button onClick={() => { setSide(false); setBrain(true); }} className="flex h-8 flex-1 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Brain size={14} strokeWidth={1.5} />Memória</button>
+          <button onClick={() => openSettings("connectors")} className="flex h-8 flex-1 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Plug size={14} strokeWidth={1.5} />Conectores</button>
+        </div>
         <div className="flex h-11 items-center gap-2.5 rounded-lg px-2">
           <UserAvatar src={profile.userImage} name={profile.userName} />
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">{profile.userName}</span>
@@ -293,8 +349,10 @@ function App() {
                         <div className="mb-1 text-xs text-subtle">{m.role === "user" ? profile.userName : "SikkCode"}</div>
                         {m.images && <div className="mb-2 flex flex-wrap gap-2">{m.images.map((im, j) => <img key={j} src={im.url} alt={im.name} className="max-h-72 max-w-full rounded-lg border border-border object-contain" />)}</div>}
                         {m.role === "assistant" && m.images?.map((im, j) => <Button key={j} variant="ghost" size="sm" asChild><a href={im.url} download={im.name} target="_blank" rel="noopener noreferrer"><Download />Baixar imagem</a></Button>)}
-                        {m.content ? <Rich text={m.content} onOpen={(code) => setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) })} />
-                          : !m.images?.length && <span className="font-mono text-xs text-subtle">{phase || "gerando resposta…"}</span>}
+                        {m.media?.length ? <MediaCards items={m.media} /> : null}
+                        {busy && i === msgs.length - 1 && m.role === "assistant" ? <Activity active={step} site={kind === "site"} image={kind === "image"} /> : null}
+                        {m.content ? <Rich text={m.content} onOpen={(code) => setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) })} onAnswer={(_q, answer) => { setInput((old) => (old.trim() ? `${old}\n${answer}` : answer)); taRef.current?.focus(); }} />
+                          : !m.images?.length && !m.media?.length && <span className="font-mono text-xs text-subtle">{phase || "gerando resposta…"}</span>}
                       </div>
                     </div>
                   ))}
@@ -307,6 +365,7 @@ function App() {
           {art.open && artifacts.length > 0 && <Artifacts items={artifacts} active={art.i} setActive={(i) => setArt({ open: true, i })} onClose={() => setArt((a) => ({ ...a, open: false }))} />}
         </div>
       </div>
+      <MemoryBrain open={brain} onOpenChange={setBrain} memories={memories} setMemories={setMemories} connectors={connectors} />
       <Settings open={settings.open} tab={settings.tab} setTab={(t) => setSettings({ open: true, tab: t })} onOpenChange={(o) => setSettings((s) => ({ ...s, open: o }))}
         models={models} setModels={setModels} onPick={setSel} profile={profile} setProfile={setProfile}
         preferences={preferences} setPreferences={setPreferences} connectors={connectors} setConnectors={setConnectors} />

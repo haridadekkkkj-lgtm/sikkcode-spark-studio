@@ -129,8 +129,12 @@ export type Question = { question: string; options: string[] };
 export function parseQuestions(code: string): Question[] {
   try {
     const value: unknown = JSON.parse(code);
-    if (!Array.isArray(value)) return [];
-    return value.flatMap((item): Question[] => {
+    const list = Array.isArray(value)
+      ? value
+      : value && typeof value === "object" && Array.isArray((value as { questions?: unknown }).questions)
+        ? (value as { questions: unknown[] }).questions
+        : [];
+    return list.flatMap((item): Question[] => {
       if (!item || typeof item !== "object") return [];
       const entry = item as { question?: unknown; options?: unknown };
       if (typeof entry.question !== "string" || !Array.isArray(entry.options)) return [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPreviewDocument, buildSystemPrompt, canPreview, extractUrls, latestArtifacts, parseModelIds, type CodeBlock } from "./sikk";
+import { DEFAULT_PREFERENCES, buildPreviewDocument, buildSystemPrompt, canPreview, extractUrls, latestArtifacts, parseModelIds, parseQuestions, type CodeBlock } from "./sikk";
 
 const code = (lang: string, file: string, source: string): CodeBlock => ({ type: "code", lang, file, code: source });
 
@@ -19,6 +19,21 @@ describe("instruções da conversa", () => {
     expect(prompt).toContain("Responda em português");
     expect(prompt).toContain("Não use gradientes roxos");
     expect(prompt).toContain("Lucide");
+  });
+
+  it("envia as memórias guardadas no prompt do sistema", () => {
+    const profile = { aiImage: "", userImage: "", userName: "Hary", aiCallsUser: "chefe" };
+    const prompt = buildSystemPrompt("Build", profile, DEFAULT_PREFERENCES, [{ id: "1", text: "prefiro respostas curtas", created: 1 }]);
+    expect(prompt).toContain("prefiro respostas curtas");
+    expect(prompt).toContain("Memórias que o usuário pediu para guardar");
+  });
+
+  it("proíbe emojis e código fora do modo Plan", () => {
+    const profile = { aiImage: "", userImage: "", userName: "Hary", aiCallsUser: "chefe" };
+    expect(buildSystemPrompt("Build", profile)).toContain("Nunca use emojis");
+    const plan = buildSystemPrompt("Plan", profile);
+    expect(plan).toContain("É proibido gerar código");
+    expect(plan).toContain("plano numerado");
   });
 });
 
@@ -67,5 +82,21 @@ describe("preview", () => {
   it("reconhece SVG como conteúdo visualizável", () => {
     expect(canPreview(code("svg", "icone.svg", "<svg viewBox=\"0 0 24 24\"></svg>"))).toBe(true);
     expect(buildPreviewDocument([code("svg", "icone.svg", "<svg viewBox=\"0 0 24 24\"></svg>")], 0)).toContain("place-items:center");
+  });
+});
+
+describe("perguntas clicáveis", () => {
+  it("lê o bloco no formato de lista ensinado no prompt", () => {
+    expect(parseQuestions('[{"question":"Qual estilo?","options":["Moderno","Minimalista"]}]'))
+      .toEqual([{ question: "Qual estilo?", options: ["Moderno", "Minimalista"] }]);
+  });
+
+  it("lê o bloco embrulhado em questions", () => {
+    expect(parseQuestions('{"questions":[{"question":"Qual estilo?","options":["Moderno","Retrô"]}]}'))
+      .toEqual([{ question: "Qual estilo?", options: ["Moderno", "Retrô"] }]);
+  });
+
+  it("ignora pergunta com menos de duas opções", () => {
+    expect(parseQuestions('[{"question":"Qual estilo?","options":["Moderno"]}]')).toEqual([]);
   });
 });

@@ -35,3 +35,4 @@ use the editor.
 - Browser-only attachment parsing lives in src/lib/attachments.ts (PDF/DOCX/text/image); reject unreadable files instead of silently sending binary or truncated data.
 - Browser-only image generation calls the explicitly selected BYOK model through /images/generations; never substitute a model or send provider keys to app servers.
 - Generated HTML/React previews use src/lib/preview.ts with current file versions, Babel transpilation, explicit browser dependencies and sandboxed frames, including new-tab previews, to protect local credentials.
+- Blocks fenced `sikk-questions` are interactive UI rendered by Rich, never artifact files: keep them out of latestArtifacts so the artifacts panel only lists real code.
