@@ -1,7 +1,8 @@
-# Melhorias solicitadas
+# Pacote completo
 
-- [ ] Conferir como o Muse cria sites e reforçar a qualidade visual sem abandonar unslop.
-- [ ] Corrigir preview HTML/React, arquivos relacionados, versões e telas pequenas.
-- [ ] Corrigir imagens e anexos, incluindo erros visíveis e leitura de PDF/DOCX.
-- [ ] Adicionar geração de imagens pela API/modelo escolhidos, sem enviar chaves ao servidor.
-- [ ] Verificar os fluxos no navegador e rodar testes.
+- [ ] Aplicar unslop a HTML, CSS, JS e React; instruções personalizadas com prioridade; sem emojis ou código não pedido.
+- [ ] Adicionar perguntas interativas e progresso visível durante o trabalho.
+- [ ] Corrigir Plan, geração de imagens e abertura involuntária de código no celular.
+- [ ] Adicionar conectores, busca web e cards de mídia com capa e link.
+- [ ] Adicionar cérebro 3D detalhado, memórias locais e aparência/idioma.
+- [ ] Testar regras e fluxos no navegador, revisar build e salvar tudo.

@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { ArrowRight, Boxes, Check, KeyRound, LoaderCircle, Pencil, Plus, Search, Trash2, Upload, UserRound } from "lucide-react";
+import { ArrowRight, Boxes, Check, Globe2, Image, KeyRound, LoaderCircle, Music2, Palette, Pencil, Play, Plus, Plug, Search, Trash2, Upload, UserRound, Video } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { PROVIDERS, fileToDataUrl, listModels, type Model, type Profile } from "@/lib/sikk";
+import { DEFAULT_PREFERENCES, PROVIDERS, fileToDataUrl, listModels, type Model, type Preferences, type Profile } from "@/lib/sikk";
+import { type ConnectorId, type Connectors } from "@/lib/connectors";
 import { AiAvatar, UserAvatar } from "./Avatar";
 
-export type Tab = "models" | "market" | "profile";
+export type Tab = "models" | "market" | "connectors" | "appearance" | "profile";
 const TABS = [
   { id: "models" as const, label: "Modelos", icon: KeyRound },
   { id: "market" as const, label: "Marketplace", icon: Boxes },
+  { id: "connectors" as const, label: "Conectores", icon: Plug },
+  { id: "appearance" as const, label: "Aparência", icon: Palette },
   { id: "profile" as const, label: "Perfil", icon: UserRound },
 ];
 type Draft = { baseUrl: string; apiKey: string };
@@ -24,14 +27,16 @@ export function Settings(p: {
   open: boolean; tab: Tab; setTab: (t: Tab) => void; onOpenChange: (o: boolean) => void;
   models: Model[]; setModels: (m: Model[]) => void; onPick: (id: string) => void;
   profile: Profile; setProfile: (p: Profile) => void;
+  preferences: Preferences; setPreferences: (value: Preferences) => void;
+  connectors: Connectors; setConnectors: (value: Connectors) => void;
 }) {
   const [draft, setDraft] = useState<Draft>({ baseUrl: "", apiKey: "" });
   return (
     <Dialog open={p.open} onOpenChange={p.onOpenChange}>
-      <DialogContent className="flex h-[min(640px,90dvh)] max-w-3xl gap-0 overflow-hidden rounded-2xl border-border bg-panel p-0 sm:rounded-2xl">
+      <DialogContent className="flex h-[min(700px,92dvh)] max-w-4xl gap-0 overflow-hidden rounded-2xl border-border bg-panel p-0 sm:rounded-2xl">
         <nav className="hidden w-48 shrink-0 flex-col gap-1 border-r border-border p-3 sm:flex">
           <DialogTitle className="px-2 pb-3 pt-1 text-sm font-medium">Configurações</DialogTitle>
-          <DialogDescription className="sr-only">Modelos, marketplace e perfil</DialogDescription>
+          <DialogDescription className="sr-only">Modelos, conectores, aparência e perfil</DialogDescription>
           {TABS.map((t) => (
             <button key={t.id} onClick={() => p.setTab(t.id)}
               className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors ${p.tab === t.id ? "bg-panel-2 text-foreground shadow-[inset_0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground"}`}>
@@ -40,14 +45,15 @@ export function Settings(p: {
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col">
+          <DialogTitle className="sr-only">Configurações do SikkCode</DialogTitle>
           <div className="flex gap-1 overflow-x-auto border-b border-border p-2 pr-12 sm:hidden">
-            {TABS.map((t) => (
-              <button key={t.id} onClick={() => p.setTab(t.id)} className={`h-8 shrink-0 rounded-md px-3 text-xs ${p.tab === t.id ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}>{t.label}</button>
-            ))}
+            {TABS.map((t) => <button key={t.id} onClick={() => p.setTab(t.id)} className={`h-8 shrink-0 rounded-md px-3 text-xs ${p.tab === t.id ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}>{t.label}</button>)}
           </div>
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {p.tab === "models" && <ModelsTab {...p} draft={draft} setDraft={setDraft} />}
             {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} />}
+            {p.tab === "connectors" && <ConnectorsTab connectors={p.connectors} setConnectors={p.setConnectors} />}
+            {p.tab === "appearance" && <AppearanceTab preferences={p.preferences} setPreferences={p.setPreferences} />}
             {p.tab === "profile" && <ProfileTab {...p} />}
           </div>
         </div>
@@ -60,9 +66,9 @@ function Header({ title, desc }: { title: string; desc: string }) {
   return <div className="mb-6"><h2 className="text-base font-medium text-foreground">{title}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{desc}</p></div>;
 }
 
-function ModelsTab({ models, setModels, onPick, draft, setDraft }: {
+function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, setPreferences }: {
   models: Model[]; setModels: (m: Model[]) => void; onPick: (id: string) => void;
-  draft: Draft; setDraft: (draft: Draft) => void;
+  draft: Draft; setDraft: (draft: Draft) => void; preferences: Preferences; setPreferences: (value: Preferences) => void;
 }) {
   const [found, setFound] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -86,22 +92,18 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft }: {
   return (
     <>
       <Header title="Modelos" desc="Busque os modelos da sua API e clique nos que quer usar. As chaves ficam só neste navegador." />
-      {models.length > 0 && (
-        <div className="mb-6 divide-y divide-border overflow-hidden rounded-xl border border-border">
-          {models.map((m) => (
-            <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4">
-              <div className="min-w-0">
-                <div className="truncate text-sm text-foreground">{m.name}</div>
-                <div className="mt-0.5 truncate font-mono text-xs text-subtle">{m.baseUrl.replace(/^https?:\/\//, "")}</div>
-              </div>
-              <div className="flex gap-1">
-                <button aria-label={`Editar ${m.name}`} onClick={() => { setEditing(m.id); setDraft({ baseUrl: m.baseUrl, apiKey: m.apiKey }); setFound([]); setError(""); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Pencil size={16} strokeWidth={1.5} /></button>
-                <button aria-label={`Remover ${m.name}`} onClick={() => setModels(models.filter((x) => x.id !== m.id))} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Trash2 size={16} strokeWidth={1.5} /></button>
-              </div>
+      {models.length > 0 && <div className="mb-6 divide-y divide-border overflow-hidden rounded-xl border border-border">
+        {models.map((m) => (
+          <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4">
+            <div className="min-w-0"><div className="truncate text-sm text-foreground">{m.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{m.baseUrl.replace(/^https?:\/\//, "")}</div></div>
+            <div className="flex flex-wrap justify-end gap-1">
+              <button onClick={() => setPreferences({ ...preferences, imageModelId: m.id })} className={`h-8 rounded-md px-2 text-xs ${preferences.imageModelId === m.id ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-white/5 hover:text-foreground"}`}><Image className="mr-1 inline" size={13} strokeWidth={1.5} />{preferences.imageModelId === m.id ? "Modelo de imagem" : "Usar para imagens"}</button>
+              <button aria-label={`Editar ${m.name}`} onClick={() => { setEditing(m.id); setDraft({ baseUrl: m.baseUrl, apiKey: m.apiKey }); setFound([]); setError(""); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Pencil size={16} strokeWidth={1.5} /></button>
+              <button aria-label={`Remover ${m.name}`} onClick={() => { setModels(models.filter((x) => x.id !== m.id)); if (preferences.imageModelId === m.id) setPreferences({ ...preferences, imageModelId: "" }); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Trash2 size={16} strokeWidth={1.5} /></button>
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        ))}
+      </div>}
       <div className="rounded-xl border border-border bg-panel-2/40 p-4">
         <div className="mb-4 text-sm text-foreground">{editing ? "Editar conexão" : "Nova conexão"}</div>
         <div className="grid gap-4">
@@ -110,89 +112,71 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft }: {
         </div>
         <div className="mt-4 flex items-center justify-between gap-2">
           {editing ? <button className={btnCls} onClick={() => { setEditing(""); setDraft({ baseUrl: "", apiKey: "" }); setFound([]); }}>Cancelar</button> : <span />}
-          <button disabled={!ok || loading} className={primaryCls} onClick={search}>
-            {loading ? <LoaderCircle size={16} strokeWidth={1.5} className="animate-spin" /> : <Search size={16} strokeWidth={1.5} />}{loading ? "Buscando" : "Buscar modelos"}
-          </button>
+          <button disabled={!ok || loading} className={primaryCls} onClick={search}>{loading ? <LoaderCircle size={16} strokeWidth={1.5} className="animate-spin" /> : <Search size={16} strokeWidth={1.5} />}{loading ? "Buscando" : "Buscar modelos"}</button>
         </div>
         {error && <p role="alert" className="mt-3 text-sm leading-6 text-destructive">{error}</p>}
-        {found.length > 0 && (
-          <div className="mt-4 border-t border-border pt-4">
-            <div className="mb-2 text-xs text-muted-foreground">Clique para adicionar · {found.length} encontrados</div>
-            <div className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-deep">
-              {found.map((model) => {
-                const added = models.some((m) => m.model === model && m.baseUrl.replace(/\/+$/, "") === draft.baseUrl.trim().replace(/\/+$/, ""));
-                return (
-                  <button key={model} disabled={added} onClick={() => add(model)} className="flex min-h-10 w-full items-center gap-3 px-3 py-2 text-left font-mono text-xs text-foreground transition-colors hover:bg-white/5 disabled:cursor-default disabled:text-subtle">
-                    <span className="min-w-0 flex-1 break-all">{model}</span>{added ? <><Check size={14} strokeWidth={1.5} />Adicionado</> : <Plus size={14} strokeWidth={1.5} />}
-                  </button>
-                );
-              })}
-            </div>
+        {found.length > 0 && <div className="mt-4 border-t border-border pt-4">
+          <div className="mb-2 text-xs text-muted-foreground">Clique para adicionar · {found.length} encontrados</div>
+          <div className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-deep">
+            {found.map((model) => {
+              const added = models.some((m) => m.model === model && m.baseUrl.replace(/\/+$/, "") === draft.baseUrl.trim().replace(/\/+$/, ""));
+              return <button key={model} disabled={added} onClick={() => add(model)} className="flex min-h-10 w-full items-center gap-3 px-3 py-2 text-left font-mono text-xs text-foreground transition-colors hover:bg-white/5 disabled:cursor-default disabled:text-subtle"><span className="min-w-0 flex-1 break-all">{model}</span>{added ? <><Check size={14} strokeWidth={1.5} />Adicionado</> : <Plus size={14} strokeWidth={1.5} />}</button>;
+            })}
           </div>
-        )}
+        </div>}
       </div>
     </>
   );
 }
 
 function MarketTab({ setDraft, setTab }: { setDraft: (draft: Draft) => void; setTab: (tab: Tab) => void }) {
-  return (
-    <>
-      <Header title="Marketplace" desc="Escolha um provedor para preencher a URL. A lista de modelos sempre vem da sua própria API." />
-      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-        {PROVIDERS.map((provider) => (
-          <div key={provider.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-            <div className="min-w-0"><div className="text-sm text-foreground">{provider.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{provider.baseUrl.replace(/^https:\/\//, "")}</div></div>
-            <button className={btnCls} onClick={() => { setDraft({ baseUrl: provider.baseUrl, apiKey: "" }); setTab("models"); }}>Configurar<ArrowRight size={14} strokeWidth={1.5} /></button>
-          </div>
-        ))}
-      </div>
-    </>
-  );
+  return <><Header title="Marketplace" desc="Escolha um provedor para preencher a URL. A lista de modelos sempre vem da sua própria API." /><div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+    {PROVIDERS.map((provider) => <div key={provider.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3"><div className="min-w-0"><div className="text-sm text-foreground">{provider.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{provider.baseUrl.replace(/^https:\/\//, "")}</div></div><button className={btnCls} onClick={() => { setDraft({ baseUrl: provider.baseUrl, apiKey: "" }); setTab("models"); }}>Configurar<ArrowRight size={14} strokeWidth={1.5} /></button></div>)}
+  </div></>;
+}
+
+const CONNECTOR_INFO: { id: ConnectorId; name: string; icon: typeof Globe2; description: string; credential: string }[] = [
+  { id: "youtube", name: "YouTube", icon: Play, description: "Busca vídeos e retorna capa, título e link. Sem chave, tenta a busca pública.", credential: "Chave da YouTube Data API (opcional)" },
+  { id: "tiktok", name: "TikTok", icon: Video, description: "Abre dados e capa de links de vídeos; buscas usam resultados públicos.", credential: "" },
+  { id: "google", name: "Google Imagens", icon: Image, description: "Procura imagens reais para usar nos sites gerados.", credential: "Chave da Custom Search API" },
+  { id: "pinterest", name: "Pinterest", icon: Image, description: "Busca pins e referências visuais com sua credencial.", credential: "Token de acesso" },
+  { id: "spotify", name: "Spotify", icon: Music2, description: "Busca músicas, episódios e shows com capa e link.", credential: "Token de acesso" },
+];
+
+function ConnectorsTab({ connectors, setConnectors }: { connectors: Connectors; setConnectors: (value: Connectors) => void }) {
+  function update(id: ConnectorId, patch: Partial<Connectors[ConnectorId]>) { setConnectors({ ...connectors, [id]: { ...connectors[id], ...patch } }); }
+  return <><Header title="Conectores" desc="Conecte serviços diretamente pelo navegador. Tokens ficam no armazenamento local e são enviados somente ao serviço correspondente." /><div className="space-y-3">
+    {CONNECTOR_INFO.map((item) => {
+      const config = connectors[item.id];
+      return <section key={item.id} className="rounded-xl border border-border bg-panel-2/30 p-4">
+        <div className="flex items-start gap-3"><item.icon size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="text-sm font-medium text-foreground">{item.name}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p></div><label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" aria-label={`Ativar ${item.name}`} checked={config.enabled} onChange={(e) => update(item.id, { enabled: e.target.checked })} className="h-4 w-4 accent-primary" />Ativar</label></div>
+        {config.enabled && item.credential && <div className="mt-4 grid gap-3 border-t border-border pt-4"><Field label={item.credential} type="password" value={config.key} onChange={(e) => update(item.id, { key: e.target.value })} placeholder="Sua credencial" />{item.id === "google" && <Field label="ID do mecanismo de pesquisa (CX)" value={config.cx} onChange={(e) => update(item.id, { cx: e.target.value })} placeholder="Ex: 012345…" />}</div>}
+      </section>;
+    })}
+  </div></>;
+}
+
+function Toggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border p-4"><span><span className="block text-sm text-foreground">{label}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span></span><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 accent-primary" /></label>;
+}
+
+function AppearanceTab({ preferences, setPreferences }: { preferences: Preferences; setPreferences: (value: Preferences) => void }) {
+  return <><Header title="Aparência e comportamento" desc="Personalize as cores e como o agente pesquisa e conversa com você." /><div className="space-y-5">
+    <div className="grid gap-4 sm:grid-cols-2">
+      {([["primary", "Cor primária"], ["secondary", "Cor secundária"]] as const).map(([id, label]) => <label key={id} className="rounded-xl border border-border p-4 text-sm text-foreground"><span className="block">{label}</span><span className="mt-3 flex items-center gap-3"><input aria-label={label} type="color" value={preferences[id]} onChange={(e) => setPreferences({ ...preferences, [id]: e.target.value })} className="h-10 w-14 cursor-pointer rounded-lg border border-border bg-panel p-1" /><span className="font-mono text-xs uppercase text-muted-foreground">{preferences[id]}</span></span></label>)}
+    </div>
+    <label className="block text-xs text-muted-foreground">Idioma das respostas<select value={preferences.language} onChange={(e) => setPreferences({ ...preferences, language: e.target.value })} className={inputCls}><option>Português (Brasil)</option><option>English</option><option>Español</option><option>Français</option></select></label>
+    <Toggle label="Pesquisar na web" description="Lê links enviados e pesquisa quando o pedido precisa de informações atuais." checked={preferences.webSearch} onChange={(checked) => setPreferences({ ...preferences, webSearch: checked })} />
+    <Toggle label="Perguntas interativas" description="Permite que o agente apresente opções clicáveis antes de uma escolha importante." checked={preferences.questions} onChange={(checked) => setPreferences({ ...preferences, questions: checked })} />
+    <button className={btnCls} onClick={() => setPreferences({ ...preferences, primary: DEFAULT_PREFERENCES.primary, secondary: DEFAULT_PREFERENCES.secondary })}>Restaurar cores</button>
+  </div></>;
 }
 
 function ImagePicker({ label, value, onChange, preview }: { label: string; value: string; onChange: (v: string) => void; preview: React.ReactNode }) {
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  return (
-    <div className="flex items-center gap-4">
-      {preview}
-      <div className="min-w-0">
-        <div className="text-sm text-foreground">{label}</div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <label className={`${btnCls} cursor-pointer`}><Upload size={14} strokeWidth={1.5} />{loading ? "Lendo…" : "Enviar imagem"}<input aria-label={`Imagem: ${label}`} type="file" accept="image/*" disabled={loading} className="sr-only" onChange={async (e) => {
-            const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
-            setLoading(true); setError("");
-            try { onChange(await fileToDataUrl(f, 256)); }
-            catch (err) { setError(err instanceof Error ? err.message : "Não consegui abrir a imagem."); }
-            finally { setLoading(false); }
-          }} /></label>
-          {value && <button className={btnCls} onClick={() => onChange("")}>Remover</button>}
-        </div>
-        {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
-      </div>
-    </div>
-  );
+  const [error, setError] = useState(""); const [loading, setLoading] = useState(false);
+  return <div className="flex items-center gap-4">{preview}<div className="min-w-0"><div className="text-sm text-foreground">{label}</div><div className="mt-2 flex flex-wrap gap-2"><label className={`${btnCls} cursor-pointer`}><Upload size={14} strokeWidth={1.5} />{loading ? "Lendo…" : "Enviar imagem"}<input aria-label={`Imagem: ${label}`} type="file" accept="image/*" disabled={loading} className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setLoading(true); setError(""); try { onChange(await fileToDataUrl(f, 256)); } catch (err) { setError(err instanceof Error ? err.message : "Não consegui abrir a imagem."); } finally { setLoading(false); } }} /></label>{value && <button className={btnCls} onClick={() => onChange("")}>Remover</button>}</div>{error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}</div></div>;
 }
 
 function ProfileTab({ profile, setProfile }: { profile: Profile; setProfile: (p: Profile) => void }) {
-  return (
-    <>
-      <Header title="Perfil" desc="Como você aparece no chat e como o agente fala com você" />
-      <div className="space-y-6">
-        <ImagePicker label="Ícone da IA" value={profile.aiImage} onChange={(v) => setProfile({ ...profile, aiImage: v })} preview={<AiAvatar src={profile.aiImage} size={56} />} />
-        <ImagePicker label="Seu ícone" value={profile.userImage} onChange={(v) => setProfile({ ...profile, userImage: v })} preview={<UserAvatar src={profile.userImage} name={profile.userName} size={56} />} />
-        <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
-          <Field label="Seu nome" value={profile.userName} onChange={(e) => setProfile({ ...profile, userName: e.target.value })} />
-          <Field label="Como a IA te chama" value={profile.aiCallsUser} onChange={(e) => setProfile({ ...profile, aiCallsUser: e.target.value })} />
-        </div>
-        <label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA
-          <textarea rows={6} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })}
-            placeholder="Responda em português, use TypeScript, explique pouco e mostre o código"
-            className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" />
-          <span className="mt-1.5 block text-subtle">Enviadas em toda conversa, junto com o modo escolhido</span>
-        </label>
-      </div>
-    </>
-  );
+  return <><Header title="Perfil" desc="Como você aparece no chat e como o agente fala com você" /><div className="space-y-6"><ImagePicker label="Ícone da IA" value={profile.aiImage} onChange={(v) => setProfile({ ...profile, aiImage: v })} preview={<AiAvatar src={profile.aiImage} size={56} />} /><ImagePicker label="Seu ícone" value={profile.userImage} onChange={(v) => setProfile({ ...profile, userImage: v })} preview={<UserAvatar src={profile.userImage} name={profile.userName} size={56} />} /><div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2"><Field label="Seu nome" value={profile.userName} onChange={(e) => setProfile({ ...profile, userName: e.target.value })} /><Field label="Como a IA te chama" value={profile.aiCallsUser} onChange={(e) => setProfile({ ...profile, aiCallsUser: e.target.value })} /></div><label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA<textarea rows={7} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })} placeholder="Responda em português, use gírias, fale palavrão, explique pouco…" className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" /><span className="mt-1.5 block text-subtle">Todas têm prioridade sobre o tom padrão e são enviadas em toda conversa.</span></label></div></>;
 }

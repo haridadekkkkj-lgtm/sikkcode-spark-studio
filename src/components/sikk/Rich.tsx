@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Copy, Eye } from "lucide-react";
-import { canPreview, parseBlocks, type CodeBlock } from "@/lib/sikk";
+import { canPreview, parseBlocks, parseQuestions, type CodeBlock, type Question } from "@/lib/sikk";
 import { Button } from "@/components/ui/button";
 
 function inline(t: string) {
@@ -19,28 +19,19 @@ function TextBlock({ text }: { text: string }) {
 }
 export function CopyButton({ text }: { text: string }) {
   const [c, setC] = useState(false);
-  return (
-    <button onClick={() => { navigator.clipboard.writeText(text); setC(true); setTimeout(() => setC(false), 1200); }}
-      className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
-      {c ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}{c ? "Copiado" : "Copiar"}
-    </button>
-  );
+  return <button onClick={() => { void navigator.clipboard.writeText(text); setC(true); setTimeout(() => setC(false), 1200); }} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">{c ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}{c ? "Copiado" : "Copiar"}</button>;
 }
 export function CodeView({ b, onOpen }: { b: CodeBlock; onOpen?: () => void }) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-border bg-panel">
-      <div className="flex h-9 items-center justify-between border-b border-border pl-3 pr-1">
-        <Button variant="ghost" size="sm" onClick={onOpen} className="min-w-0 truncate px-0 font-mono text-xs text-muted-foreground hover:text-foreground">{b.file || b.lang}</Button>
-        <div className="flex shrink-0 items-center">{onOpen && canPreview(b) && <Button variant="ghost" size="sm" onClick={onOpen}><Eye />Preview</Button>}<CopyButton text={b.code} /></div>
-      </div>
-      <pre className="max-h-[480px] overflow-auto p-4 font-mono text-[12.5px] leading-6 text-foreground/90"><code>{b.code}</code></pre>
-    </div>
-  );
+  return <div className="overflow-hidden rounded-xl border border-border bg-panel"><div className="flex h-9 items-center justify-between border-b border-border pl-3 pr-1"><Button variant="ghost" size="sm" onClick={onOpen} className="min-w-0 truncate px-0 font-mono text-xs text-muted-foreground hover:text-foreground">{b.file || b.lang}</Button><div className="flex shrink-0 items-center">{onOpen && canPreview(b) && <Button variant="ghost" size="sm" onClick={onOpen}><Eye />Preview</Button>}<CopyButton text={b.code} /></div></div><pre className="max-h-[480px] overflow-auto p-4 font-mono text-[12.5px] leading-6 text-foreground/90"><code>{b.code}</code></pre></div>;
 }
-export function Rich({ text, onOpen }: { text: string; onOpen?: (code: string) => void }) {
-  return (
-    <div className="space-y-3 text-sm leading-7 text-foreground/85">
-      {parseBlocks(text).map((b, i) => b.type === "code" ? <CodeView key={i} b={b} onOpen={() => onOpen?.(b.code)} /> : <TextBlock key={i} text={b.text} />)}
-    </div>
-  );
+
+function QuestionBox({ code, onAnswer }: { code: string; onAnswer?: (question: string, answer: string) => void }) {
+  const questions = parseQuestions(code);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  if (!questions.length) return <div className="rounded-xl border border-border bg-panel px-4 py-3 text-xs text-subtle">Preparando opções…</div>;
+  return <div className="space-y-3">{questions.map((q: Question, index) => <section key={q.question} className="rounded-xl border border-border bg-panel p-4"><div className="mb-1 text-xs text-subtle">Escolha uma opção</div><h3 className="text-sm font-medium leading-6 text-foreground">{q.question}</h3><div className="mt-3 flex flex-wrap gap-2">{q.options.map((option) => <button key={option} disabled={Boolean(answers[index])} onClick={() => { setAnswers((old) => ({ ...old, [index]: option })); onAnswer?.(q.question, option); }} className={`min-h-9 rounded-lg border px-3 text-left text-xs transition-colors disabled:opacity-50 ${answers[index] === option ? "border-primary bg-secondary text-secondary-foreground" : "border-border bg-panel-2 text-muted-foreground hover:border-white/20 hover:text-foreground"}`}>{option}</button>)}</div></section>)}</div>;
+}
+
+export function Rich({ text, onOpen, onAnswer }: { text: string; onOpen?: (code: string) => void; onAnswer?: (question: string, answer: string) => void }) {
+  return <div className="space-y-3 text-sm leading-7 text-foreground/85">{parseBlocks(text).map((b, i) => b.type === "code" ? b.lang.toLowerCase() === "sikk-questions" ? <QuestionBox key={i} code={b.code} onAnswer={onAnswer} /> : <CodeView key={i} b={b} onOpen={() => onOpen?.(b.code)} /> : <TextBlock key={i} text={b.text} />)}</div>;
 }
