@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Boxes, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_PROFILE, MODES, buildSystemPrompt, extractUrls, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Profile } from "@/lib/sikk";
+import { DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, extractUrls, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, type Chat, type CodeBlock, type Img, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
+import { DEFAULT_CONNECTORS, type Connectors } from "@/lib/connectors";
 import { AiAvatar, Kbd, UserAvatar } from "@/components/sikk/Avatar";
 import { Rich } from "@/components/sikk/Rich";
 import { Artifacts } from "@/components/sikk/Artifacts";
@@ -31,6 +32,8 @@ const iconBtn = "grid h-8 w-8 place-items-center rounded-lg text-muted-foregroun
 function App() {
   const [models, setModels] = useStored<Model[]>("sk.models", []);
   const [profile, setProfile] = useStored<Profile>("sk.profile2", DEFAULT_PROFILE);
+  const [preferences, setPreferences] = useStored<Preferences>("sk.preferences", DEFAULT_PREFERENCES);
+  const [connectors, setConnectors] = useStored<Connectors>("sk.connectors", DEFAULT_CONNECTORS);
   const [sel, setSel] = useStored<string>("sk.sel", "");
   const [chats, setChats] = useStored<Chat[]>("sk.chats", []);
   const [chatId, setChatId] = useState<string>("");
@@ -305,7 +308,8 @@ function App() {
         </div>
       </div>
       <Settings open={settings.open} tab={settings.tab} setTab={(t) => setSettings({ open: true, tab: t })} onOpenChange={(o) => setSettings((s) => ({ ...s, open: o }))}
-        models={models} setModels={setModels} onPick={setSel} profile={profile} setProfile={setProfile} />
+        models={models} setModels={setModels} onPick={setSel} profile={profile} setProfile={setProfile}
+        preferences={preferences} setPreferences={setPreferences} connectors={connectors} setConnectors={setConnectors} />
     </div>
   );
 }

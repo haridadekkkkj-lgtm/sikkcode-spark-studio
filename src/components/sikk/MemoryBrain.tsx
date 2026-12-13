@@ -10,10 +10,12 @@ type Point3 = { x: number; y: number; z: number };
 function BrainCanvas({ memories, connectors, reset }: { memories: MemoryEntry[]; connectors: Connectors; reset: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const element = ref.current;
+    if (!element) return;
+    const canvas: HTMLCanvasElement = element;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const ctx: CanvasRenderingContext2D = context;
     let rx = -0.22, ry = 0.42, width = 0, height = 0, dpr = 1;
     const css = getComputedStyle(document.documentElement);
     const line = css.getPropertyValue("--muted-foreground").trim() || "gray";

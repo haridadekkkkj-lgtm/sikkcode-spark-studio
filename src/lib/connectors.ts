@@ -155,8 +155,8 @@ export async function collectMedia(text: string, connectors: Connectors, signal:
   const urls = text.match(/https?:\/\/[^\s<>"')\]]+/g) ?? [];
   for (const raw of urls) {
     const url = raw.replace(/[.,;:!?]+$/, "");
-    if (/youtube\.com|youtu\.be\//i.test(url) && connectors.youtube.enabled) run("YouTube", oEmbed(url, "YouTube", signal));
-    if (/tiktok\.com\/.+\/video\//i.test(url) && connectors.tiktok.enabled) run("TikTok", oEmbed(url, "TikTok", signal));
+    if (/youtube\.com|youtu\.be\//i.test(url) && connectors.youtube.enabled) run("YouTube", oEmbed(url, "YouTube", signal).then((item) => [item]));
+    if (/tiktok\.com\/.+\/video\//i.test(url) && connectors.tiktok.enabled) run("TikTok", oEmbed(url, "TikTok", signal).then((item) => [item]));
   }
   if (!forSite) {
     if (connectors.youtube.enabled && (!/tiktok/i.test(text) || /youtube/i.test(text))) run("YouTube", youtubeSearch(query, connectors.youtube, signal));

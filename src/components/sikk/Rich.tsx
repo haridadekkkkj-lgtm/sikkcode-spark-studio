@@ -25,7 +25,7 @@ export function CodeView({ b, onOpen }: { b: CodeBlock; onOpen?: () => void }) {
   return <div className="overflow-hidden rounded-xl border border-border bg-panel"><div className="flex h-9 items-center justify-between border-b border-border pl-3 pr-1"><Button variant="ghost" size="sm" onClick={onOpen} className="min-w-0 truncate px-0 font-mono text-xs text-muted-foreground hover:text-foreground">{b.file || b.lang}</Button><div className="flex shrink-0 items-center">{onOpen && canPreview(b) && <Button variant="ghost" size="sm" onClick={onOpen}><Eye />Preview</Button>}<CopyButton text={b.code} /></div></div><pre className="max-h-[480px] overflow-auto p-4 font-mono text-[12.5px] leading-6 text-foreground/90"><code>{b.code}</code></pre></div>;
 }
 
-function QuestionBox({ code, onAnswer }: { code: string; onAnswer?: (question: string, answer: string) => void }) {
+function QuestionBox({ code, onAnswer }: { code: string; onAnswer?: ((question: string, answer: string) => void) | undefined }) {
   const questions = parseQuestions(code);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   if (!questions.length) return <div className="rounded-xl border border-border bg-panel px-4 py-3 text-xs text-subtle">Preparando opções…</div>;
