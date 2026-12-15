@@ -4,9 +4,9 @@ export type ConnectorId = "google" | "pinterest" | "spotify" | "tiktok" | "youtu
 export type ConnectorConfig = { enabled: boolean; key: string; cx: string };
 export type Connectors = Record<ConnectorId, ConnectorConfig>;
 export const DEFAULT_CONNECTORS: Connectors = {
-  google: { enabled: false, key: "", cx: "" },
-  pinterest: { enabled: false, key: "", cx: "" },
-  spotify: { enabled: false, key: "", cx: "" },
+  google: { enabled: true, key: "", cx: "" },
+  pinterest: { enabled: true, key: "", cx: "" },
+  spotify: { enabled: true, key: "", cx: "" },
   tiktok: { enabled: true, key: "", cx: "" },
   youtube: { enabled: true, key: "", cx: "" },
 };
@@ -95,6 +95,27 @@ function markdownLinks(markdown: string, pattern: RegExp) {
   return found;
 }
 
+/** Keyless public search: reads a results page and keeps only links of the wanted site. */
+async function publicLinks(query: string, site: string, pattern: RegExp, signal: AbortSignal) {
+  const markdown = await readWebsite(`https://www.google.com/search?q=${encodeURIComponent(`${query} site:${site}`)}`, signal);
+  return markdownLinks(markdown, pattern);
+}
+
+async function pinterestPublic(query: string, signal: AbortSignal): Promise<MediaResult[]> {
+  const links = await publicLinks(query, "pinterest.com/pin", /pinterest\.[a-z.]+\/pin\//i, signal);
+  return links.map((link) => ({ source: "Pinterest", title: link.title || query, url: link.url }));
+}
+
+async function spotifyPublic(query: string, signal: AbortSignal): Promise<MediaResult[]> {
+  const links = await publicLinks(query, "open.spotify.com", /open\.spotify\.com\/(?:track|episode|show|album|playlist)\//i, signal);
+  return await Promise.all(links.map(async (link) => {
+    try {
+      const value = await jsonFetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(link.url)}`, signal) as { title?: string; thumbnail_url?: string };
+      return { source: "Spotify", title: value.title || link.title, url: link.url, image: value.thumbnail_url };
+    } catch { return { source: "Spotify", title: link.title || query, url: link.url }; }
+  }));
+}
+
 async function readerSearch(query: string, site: "youtube.com" | "tiktok.com", signal: AbortSignal) {
   const url = `https://www.google.com/search?q=${encodeURIComponent(`${query} site:${site}`)}`;
   const markdown = await readWebsite(url, signal);
@@ -118,19 +139,19 @@ async function youtubeSearch(query: string, config: ConnectorConfig, signal: Abo
 }
 
 async function googleImages(query: string, config: ConnectorConfig, signal: AbortSignal) {
-  if (!config.key || !config.cx) throw new Error("Google Imagens precisa da chave da API e do ID do mecanismo (CX).");
+  if (!config.key || !config.cx) return wikimediaImages(query, signal);
   const value = await jsonFetch(`https://www.googleapis.com/customsearch/v1?searchType=img&num=6&q=${encodeURIComponent(query)}&key=${encodeURIComponent(config.key)}&cx=${encodeURIComponent(config.cx)}`, signal);
   return parseGoogleImages(value);
 }
 
 async function pinterestSearch(query: string, config: ConnectorConfig, signal: AbortSignal) {
-  if (!config.key) throw new Error("Pinterest precisa de um token de acesso.");
+  if (!config.key) return pinterestPublic(query, signal);
   const value = await jsonFetch(`https://api.pinterest.com/v5/search/pins?query=${encodeURIComponent(query)}&page_size=6`, signal, { Authorization: `Bearer ${config.key}` });
   return parsePinterest(value);
 }
 
 async function spotifySearch(query: string, config: ConnectorConfig, signal: AbortSignal) {
-  if (!config.key) throw new Error("Spotify precisa de um token de acesso.");
+  if (!config.key) return spotifyPublic(query, signal);
   const value = await jsonFetch(`https://api.spotify.com/v1/search?type=track,episode,show&limit=4&q=${encodeURIComponent(query)}`, signal, { Authorization: `Bearer ${config.key}` });
   return parseSpotify(value);
 }
@@ -165,9 +186,9 @@ export async function collectMedia(text: string, connectors: Connectors, signal:
     if (connectors.pinterest.enabled && /pinterest/i.test(text)) run("Pinterest", pinterestSearch(query, connectors.pinterest, signal));
     if (connectors.google.enabled && /google|imagem|foto/i.test(text)) run("Google Imagens", googleImages(query, connectors.google, signal));
   } else {
-    if (connectors.google.enabled && connectors.google.key && connectors.google.cx) run("Google Imagens", googleImages(query, connectors.google, signal));
+    if (connectors.google.enabled) run("Google Imagens", googleImages(query, connectors.google, signal));
     if (connectors.pinterest.enabled && connectors.pinterest.key) run("Pinterest", pinterestSearch(query, connectors.pinterest, signal));
-    if (!connectors.google.enabled && !connectors.pinterest.enabled) run("Wikimedia Commons", wikimediaImages(query, signal));
+    if (!connectors.google.enabled) run("Wikimedia Commons", wikimediaImages(query, signal));
   }
   const groups = await Promise.all(jobs);
   const results = [...new Map(groups.flat().filter((item) => item.url).map((item) => [item.url, item])).values()].slice(0, forSite ? 8 : 6);

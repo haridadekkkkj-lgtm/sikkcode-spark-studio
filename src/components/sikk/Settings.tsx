@@ -136,28 +136,28 @@ function MarketTab({ setDraft, setTab }: { setDraft: (draft: Draft) => void; set
 }
 
 const CONNECTOR_INFO: { id: ConnectorId; name: string; icon: typeof Globe2; description: string; credential: string }[] = [
-  { id: "youtube", name: "YouTube", icon: Play, description: "Busca vídeos e retorna capa, título e link. Sem chave, tenta a busca pública.", credential: "Chave da YouTube Data API (opcional)" },
-  { id: "tiktok", name: "TikTok", icon: Video, description: "Abre dados e capa de links de vídeos; buscas usam resultados públicos.", credential: "" },
-  { id: "google", name: "Google Imagens", icon: Image, description: "Procura imagens reais para usar nos sites gerados.", credential: "Chave da Custom Search API" },
-  { id: "pinterest", name: "Pinterest", icon: Image, description: "Busca pins e referências visuais com sua credencial.", credential: "Token de acesso" },
-  { id: "spotify", name: "Spotify", icon: Music2, description: "Busca músicas, episódios e shows com capa e link.", credential: "Token de acesso" },
+  { id: "youtube", name: "YouTube", icon: Play, description: "Vídeos com capa, título e link.", credential: "Chave da YouTube Data API (opcional)" },
+  { id: "tiktok", name: "TikTok", icon: Video, description: "Vídeos com capa e link.", credential: "" },
+  { id: "google", name: "Google Imagens", icon: Image, description: "Imagens reais para os sites gerados.", credential: "Chave da Custom Search API" },
+  { id: "pinterest", name: "Pinterest", icon: Image, description: "Pins e referências visuais.", credential: "Token de acesso" },
+  { id: "spotify", name: "Spotify", icon: Music2, description: "Músicas e podcasts com capa e link.", credential: "Token de acesso" },
 ];
 
 function ConnectorsTab({ connectors, setConnectors }: { connectors: Connectors; setConnectors: (value: Connectors) => void }) {
   function update(id: ConnectorId, patch: Partial<Connectors[ConnectorId]>) { setConnectors({ ...connectors, [id]: { ...connectors[id], ...patch } }); }
-  return <><Header title="Conectores" desc="Conecte serviços diretamente pelo navegador. Tokens ficam no armazenamento local e são enviados somente ao serviço correspondente." /><div className="space-y-3">
+  return <><Header title="Conectores" desc="Todos funcionam na hora, sem criar conta. A IA busca vídeos, músicas e imagens sozinha quando você pede." /><div className="space-y-3">
     {CONNECTOR_INFO.map((item) => {
       const config = connectors[item.id];
       return <section key={item.id} className="rounded-xl border border-border bg-panel-2/30 p-4">
-        <div className="flex items-start gap-3"><item.icon size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="text-sm font-medium text-foreground">{item.name}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p></div><label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" aria-label={`Ativar ${item.name}`} checked={config.enabled} onChange={(e) => update(item.id, { enabled: e.target.checked })} className="h-4 w-4 accent-primary" />Ativar</label></div>
-        {config.enabled && item.credential && <div className="mt-4 grid gap-3 border-t border-border pt-4"><Field label={item.credential} type="password" value={config.key} onChange={(e) => update(item.id, { key: e.target.value })} placeholder="Sua credencial" />{item.id === "google" && <Field label="ID do mecanismo de pesquisa (CX)" value={config.cx} onChange={(e) => update(item.id, { cx: e.target.value })} placeholder="Ex: 012345…" />}</div>}
+        <div className="flex items-start gap-3"><item.icon size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="text-sm font-medium text-foreground">{item.name}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p></div><Switch label={`Ativar ${item.name}`} checked={config.enabled} onChange={(v) => update(item.id, { enabled: v })} /></div>
+        {config.enabled && item.credential && <details className="group mt-3 border-t border-border pt-3"><summary className="cursor-pointer list-none text-xs text-subtle hover:text-muted-foreground">Usar chave própria (opcional, mais resultados)</summary><div className="mt-3 grid gap-3"><Field label={item.credential} type="password" value={config.key} onChange={(e) => update(item.id, { key: e.target.value })} placeholder="Deixe vazio para usar sem conta" />{item.id === "google" && <Field label="ID do mecanismo de pesquisa (CX)" value={config.cx} onChange={(e) => update(item.id, { cx: e.target.value })} placeholder="Ex: 012345…" />}</div></details>}
       </section>;
     })}
   </div></>;
 }
 
 function Toggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border p-4"><span><span className="block text-sm text-foreground">{label}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span></span><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 accent-primary" /></label>;
+  return <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border p-4"><span><span className="block text-sm text-foreground">{label}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span></span><Switch label={label} checked={checked} onChange={onChange} /></label>;
 }
 
 function AppearanceTab({ preferences, setPreferences }: { preferences: Preferences; setPreferences: (value: Preferences) => void }) {
@@ -179,4 +179,8 @@ function ImagePicker({ label, value, onChange, preview }: { label: string; value
 
 function ProfileTab({ profile, setProfile }: { profile: Profile; setProfile: (p: Profile) => void }) {
   return <><Header title="Perfil" desc="Como você aparece no chat e como o agente fala com você" /><div className="space-y-6"><ImagePicker label="Ícone da IA" value={profile.aiImage} onChange={(v) => setProfile({ ...profile, aiImage: v })} preview={<AiAvatar src={profile.aiImage} size={56} />} /><ImagePicker label="Seu ícone" value={profile.userImage} onChange={(v) => setProfile({ ...profile, userImage: v })} preview={<UserAvatar src={profile.userImage} name={profile.userName} size={56} />} /><div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2"><Field label="Seu nome" value={profile.userName} onChange={(e) => setProfile({ ...profile, userName: e.target.value })} /><Field label="Como a IA te chama" value={profile.aiCallsUser} onChange={(e) => setProfile({ ...profile, aiCallsUser: e.target.value })} /></div><label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA<textarea rows={7} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })} placeholder="Responda em português, use gírias, fale palavrão, explique pouco…" className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" /><span className="mt-1.5 block text-subtle">Todas têm prioridade sobre o tom padrão e são enviadas em toda conversa.</span></label></div></>;
+}
+
+function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={(e) => { e.preventDefault(); onChange(!checked); }} className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${checked ? "border-primary bg-primary" : "border-border bg-deep"}`}><span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full transition-transform ${checked ? "translate-x-4 bg-primary-foreground" : "translate-x-0.5 bg-muted-foreground"}`} /></button>;
 }

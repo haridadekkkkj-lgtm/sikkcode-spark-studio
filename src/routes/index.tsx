@@ -36,7 +36,7 @@ function App() {
   const [models, setModels] = useStored<Model[]>("sk.models", []);
   const [profile, setProfile] = useStored<Profile>("sk.profile2", DEFAULT_PROFILE);
   const [preferences, setPreferences] = useStored<Preferences>("sk.preferences", DEFAULT_PREFERENCES);
-  const [connectors, setConnectors] = useStored<Connectors>("sk.connectors", DEFAULT_CONNECTORS);
+  const [connectors, setConnectors] = useStored<Connectors>("sk.connectors.v2", DEFAULT_CONNECTORS);
   const [sel, setSel] = useStored<string>("sk.sel", "");
   const [chats, setChats] = useStored<Chat[]>("sk.chats", []);
   const [memories, setMemories] = useStored<MemoryEntry[]>("sk.memories", []);
