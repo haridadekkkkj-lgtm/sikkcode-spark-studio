@@ -29,7 +29,7 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- SikkCode is client-only: BYOK models/profile in localStorage, chat calls OpenAI-compatible `/chat/completions` directly from browser (keys never touch our server).
+- SikkCode keeps BYOK models/profile in localStorage and calls OpenAI-compatible `/chat/completions` directly from the browser (private keys never touch our server). The keyless SpikerGateway starter account is the sole exception: `/api/starter/chat` proxies only its public catalog because the upstream has no browser CORS.
 - UI follows heydamir/unslop rules (see project memory); app split into src/lib/sikk.ts (state, parsing, streaming) and src/components/sikk/* (UI pieces).
 
 - Browser-only attachment parsing lives in src/lib/attachments.ts (PDF/DOCX/text/image); reject unreadable files instead of silently sending binary or truncated data.

@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Boxes, Brain, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plug, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, contrastForeground, extractUrls, hexToOklch, isSiteRequest, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, wantsWebSearch, type Chat, type CodeBlock, type Img, type MediaResult, type MemoryEntry, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
+import { DEFAULT_AUTO_JB, DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, contrastForeground, extractUrls, hexToOklch, isSiteRequest, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, wantsWebSearch, type AutoJb, type Chat, type CodeBlock, type Img, type MediaResult, type MemoryEntry, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
+import { STARTER_MODELS } from "@/lib/starter";
 import { DEFAULT_CONNECTORS, collectMedia, searchWeb, wantsImagesForSite, wantsMedia, type Connectors } from "@/lib/connectors";
 import { AiAvatar, Kbd, UserAvatar } from "@/components/sikk/Avatar";
 import { Rich } from "@/components/sikk/Rich";
@@ -15,6 +16,7 @@ import { MemoryBrain } from "@/components/sikk/MemoryBrain";
 import { Button } from "@/components/ui/button";
 import { readAttachment } from "@/lib/attachments";
 import { generateImage } from "@/lib/images";
+import { AutoJbControl } from "@/components/sikk/AutoJbControl";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -36,8 +38,9 @@ function App() {
   const [models, setModels] = useStored<Model[]>("sk.models", []);
   const [profile, setProfile] = useStored<Profile>("sk.profile2", DEFAULT_PROFILE);
   const [preferences, setPreferences] = useStored<Preferences>("sk.preferences", DEFAULT_PREFERENCES);
+  const [autoJb, setAutoJb] = useStored<AutoJb>("sk.autojb", DEFAULT_AUTO_JB);
   const [connectors, setConnectors] = useStored<Connectors>("sk.connectors.v2", DEFAULT_CONNECTORS);
-  const [sel, setSel] = useStored<string>("sk.sel", "");
+  const [sel, setSel] = useStored<string>("sk.sel", "starter-auto");
   const [chats, setChats] = useStored<Chat[]>("sk.chats", []);
   const [memories, setMemories] = useStored<MemoryEntry[]>("sk.memories", []);
   const [chatId, setChatId] = useState<string>("");
@@ -62,7 +65,9 @@ function App() {
   const imgRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
-  const current = models.find((m) => m.id === sel) ?? models[0];
+  const availableModels = useMemo(() => [...STARTER_MODELS, ...models.filter((model) => model.transport !== "starter")], [models]);
+  const current = availableModels.find((m) => m.id === sel) ?? availableModels[0];
+  const updateModels = (next: Model[]) => setModels(next.filter((model) => model.transport !== "starter"));
   const chat = chats.find((c) => c.id === chatId);
   const msgs = chat?.msgs ?? [];
   const artifacts = useMemo(() => latestArtifacts(msgs.filter((m) => m.role === "assistant").flatMap((m) => parseBlocks(m.content).filter((b): b is CodeBlock => b.type === "code" && b.lang.toLowerCase() !== "sikk-questions"))), [msgs]);
@@ -126,13 +131,17 @@ function App() {
     const userMsg: Msg = { role: "user", content: full, images: imgs.length ? imgs : undefined };
     const id = chatId || crypto.randomUUID();
     const history = [...msgs, userMsg];
-    const write = (content: string, images?: Img[], media?: MediaResult[]) => setChats((cs) => {
-      const c: Chat = { id, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, { role: "assistant", content, ...(images?.length ? { images } : {}), ...(media?.length ? { media } : {}) }] };
+    let media: MediaResult[] = [];
+    let latestText = "";
+    let reasoning = "";
+    const write = (content: string, images?: Img[], mediaItems?: MediaResult[]) => setChats((cs) => {
+      const assistant: Msg = { role: "assistant", content, ...(reasoning ? { reasoning } : {}), ...(images?.length ? { images } : {}), ...(mediaItems?.length ? { media: mediaItems } : {}) };
+      const c: Chat = { id, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, assistant] };
       return [c, ...cs.filter((x) => x.id !== id)];
     });
     setChatId(id); setInput(""); setFiles([]); setImgs([]); write("");
     if (!current) { write("Nenhum modelo configurado. Abra **Configurações → Modelos** e adicione o nome, a Base URL e a chave de API"); return; }
-    if (!current.apiKey) { write(`O modelo **${current.name}** ainda não tem chave de API. Adicione em **Configurações → Modelos**`); return; }
+    if (!current.apiKey && current.transport !== "starter") { write(`O modelo **${current.name}** ainda não tem chave de API. Adicione em **Configurações → Modelos**`); return; }
     if (!current.model) { write(`Escolha um modelo em **Configurações → Modelos → Buscar modelos**. O SikkCode não escolhe um ID por você.`); return; }
     if (/\b(lembre|guarde|memorize|anote)\b[^\n]{0,24}\b(dist[oó]|isso|esta|este)\b/i.test(text)) {
       const saved = text.replace(/^\s*\b(lembre|guarde|memorize|anote)\b[^\n]{0,24}\b(dist[oó]|isso|esta|este)\b[:,]?\s*/i, "").trim() || text;
@@ -142,13 +151,17 @@ function App() {
     abort.current = new AbortController();
     const sig = abort.current.signal;
     let contentForApi = full;
-    let media: MediaResult[] = [];
     const site = isSiteRequest(text);
     setKind(mode === "Imagem" ? "image" : site ? "site" : "chat");
     try {
       if (mode === "Imagem") {
+        const imageModel = availableModels.find((model) => model.id === preferences.imageModelId);
+        if (!imageModel || imageModel.transport === "starter") {
+          write("Escolha um modelo próprio compatível em **Configurações → Modelos → Usar para imagens**. A conta iniciante não gera imagens e o SikkCode não troca o modelo por você.");
+          return;
+        }
         setPhase("Gerando imagem…");
-        const images = await generateImage(current, full, sig);
+        const images = await generateImage(imageModel, full, sig);
         write("", images);
         return;
       }
@@ -178,10 +191,10 @@ function App() {
       }
       setStep(1);
       const apiHistory = [...msgs, { ...userMsg, content: contentForApi }];
-      const apiMsgs = [{ role: "system", content: buildSystemPrompt(mode, profile, preferences, memories) }, ...apiHistory.map((m) => m.images?.length
+      const apiMsgs = [{ role: "system", content: buildSystemPrompt(mode, profile, preferences, memories, autoJb) }, ...apiHistory.map((m) => m.images?.length
         ? { role: m.role, content: [{ type: "text", text: m.content || "Analise a imagem" }, ...m.images.map((im) => ({ type: "image_url", image_url: { url: im.url } }))] }
         : { role: m.role, content: m.content })];
-      await streamChat(current, apiMsgs, (t) => { setStep((s) => (t.includes("```") ? Math.max(s, 3) : Math.max(s, 2))); write(t, undefined, media); }, sig);
+      await streamChat(current, apiMsgs, (t) => { latestText = t; setStep((s) => (t.includes("```") ? Math.max(s, 3) : Math.max(s, 2))); write(t, undefined, media); }, sig, (value) => { reasoning = value; write(latestText, undefined, media); });
     }
     catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) write(`Não foi possível falar com ${current.name}. ${e instanceof Error ? e.message : ""}`); }
     finally { setBusy(false); setPhase(""); setStep(0); abort.current = null; }
@@ -235,7 +248,7 @@ function App() {
                 <span className="max-w-36 truncate">{current?.name ?? "Sem modelo"}</span><ChevronDown size={14} strokeWidth={1.5} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className={menuCls}>
-                {models.map((m) => (
+                {availableModels.map((m) => (
                   <DropdownMenuItem key={m.id} onSelect={() => setSel(m.id)} className="flex items-center gap-2 rounded-lg px-2 py-2">
                     <span className="w-4">{current?.id === m.id && <Check size={14} strokeWidth={1.5} />}</span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm">{m.name}</span><span className="block truncate font-mono text-xs text-muted-foreground">{m.model}</span></span>
@@ -246,6 +259,7 @@ function App() {
                 <DropdownMenuItem onSelect={() => openSettings("market")} className="gap-2 rounded-lg px-2 py-2 text-sm"><Boxes size={16} strokeWidth={1.5} />Marketplace</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <AutoJbControl value={autoJb} onChange={setAutoJb} />
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             <Button variant="ghost" size="icon" aria-label="Anexar arquivo" title="Anexar arquivo" className={iconBtn} disabled={attaching > 0} onClick={() => fileRef.current?.click()}><Paperclip size={16} strokeWidth={1.5} /></Button>
@@ -334,7 +348,7 @@ function App() {
               {prompt}
               {models.length === 0 && (
                 <button onClick={() => openSettings("market")} className="mt-6 inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
-                  <Boxes size={14} strokeWidth={1.5} />Comece baixando um modelo no Marketplace
+                  <Boxes size={14} strokeWidth={1.5} />Conta iniciante pronta: 8 modelos sem chave
                 </button>
               )}
             </main>
@@ -351,7 +365,7 @@ function App() {
                         {m.role === "assistant" && m.images?.map((im, j) => <Button key={j} variant="ghost" size="sm" asChild><a href={im.url} download={im.name} target="_blank" rel="noopener noreferrer"><Download />Baixar imagem</a></Button>)}
                         {m.media?.length ? <MediaCards items={m.media} /> : null}
                         {busy && i === msgs.length - 1 && m.role === "assistant" ? <Activity active={step} site={kind === "site"} image={kind === "image"} /> : null}
-                        {m.content ? <Rich text={m.content} onOpen={(code) => setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) })} onAnswer={(_q, answer) => { setInput((old) => (old.trim() ? `${old}\n${answer}` : answer)); taRef.current?.focus(); }} />
+                        {m.content || m.reasoning ? <Rich text={m.content} reasoning={m.reasoning} onOpen={(code) => setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) })} onAnswer={(_q, answer) => { setInput((old) => (old.trim() ? `${old}\n${answer}` : answer)); taRef.current?.focus(); }} />
                           : !m.images?.length && !m.media?.length && <span className="font-mono text-xs text-subtle">{phase || "gerando resposta…"}</span>}
                       </div>
                     </div>
@@ -367,7 +381,7 @@ function App() {
       </div>
       <MemoryBrain open={brain} onOpenChange={setBrain} memories={memories} setMemories={setMemories} connectors={connectors} />
       <Settings open={settings.open} tab={settings.tab} setTab={(t) => setSettings({ open: true, tab: t })} onOpenChange={(o) => setSettings((s) => ({ ...s, open: o }))}
-        models={models} setModels={setModels} onPick={setSel} profile={profile} setProfile={setProfile}
+        models={availableModels} setModels={updateModels} onPick={setSel} profile={profile} setProfile={setProfile}
         preferences={preferences} setPreferences={setPreferences} connectors={connectors} setConnectors={setConnectors} />
     </div>
   );

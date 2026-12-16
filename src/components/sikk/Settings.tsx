@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Boxes, Check, Globe2, Image, KeyRound, LoaderCircle, Music2, Palette, Pencil, Play, Plus, Plug, Search, Trash2, Upload, UserRound, Video } from "lucide-react";
+import { ArrowRight, Boxes, Check, Globe2, Image, KeyRound, LoaderCircle, Music2, Network, Palette, Pencil, Play, Plus, Plug, Search, Trash2, Upload, UserRound, Video } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DEFAULT_PREFERENCES, PROVIDERS, fileToDataUrl, listModels, type Model, type Preferences, type Profile } from "@/lib/sikk";
 import { type ConnectorId, type Connectors } from "@/lib/connectors";
@@ -51,7 +51,7 @@ export function Settings(p: {
           </div>
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {p.tab === "models" && <ModelsTab {...p} draft={draft} setDraft={setDraft} />}
-            {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} />}
+            {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} onStarter={() => { p.onPick("starter-auto"); p.setTab("models"); }} />}
             {p.tab === "connectors" && <ConnectorsTab connectors={p.connectors} setConnectors={p.setConnectors} />}
             {p.tab === "appearance" && <AppearanceTab preferences={p.preferences} setPreferences={p.setPreferences} />}
             {p.tab === "profile" && <ProfileTab {...p} />}
@@ -97,9 +97,11 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, se
           <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4">
             <div className="min-w-0"><div className="truncate text-sm text-foreground">{m.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{m.baseUrl.replace(/^https?:\/\//, "")}</div></div>
             <div className="flex flex-wrap justify-end gap-1">
-              <button onClick={() => setPreferences({ ...preferences, imageModelId: m.id })} className={`h-8 rounded-md px-2 text-xs ${preferences.imageModelId === m.id ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-white/5 hover:text-foreground"}`}><Image className="mr-1 inline" size={13} strokeWidth={1.5} />{preferences.imageModelId === m.id ? "Modelo de imagem" : "Usar para imagens"}</button>
-              <button aria-label={`Editar ${m.name}`} onClick={() => { setEditing(m.id); setDraft({ baseUrl: m.baseUrl, apiKey: m.apiKey }); setFound([]); setError(""); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Pencil size={16} strokeWidth={1.5} /></button>
-              <button aria-label={`Remover ${m.name}`} onClick={() => { setModels(models.filter((x) => x.id !== m.id)); if (preferences.imageModelId === m.id) setPreferences({ ...preferences, imageModelId: "" }); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Trash2 size={16} strokeWidth={1.5} /></button>
+              {m.transport === "starter" ? <span className="flex h-8 items-center rounded-md border border-border px-2 text-xs text-muted-foreground">Conta iniciante</span> : <>
+                <button onClick={() => setPreferences({ ...preferences, imageModelId: m.id })} className={`h-8 rounded-md px-2 text-xs ${preferences.imageModelId === m.id ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-white/5 hover:text-foreground"}`}><Image className="mr-1 inline" size={13} strokeWidth={1.5} />{preferences.imageModelId === m.id ? "Modelo de imagem" : "Usar para imagens"}</button>
+                <button aria-label={`Editar ${m.name}`} onClick={() => { setEditing(m.id); setDraft({ baseUrl: m.baseUrl, apiKey: m.apiKey }); setFound([]); setError(""); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Pencil size={16} strokeWidth={1.5} /></button>
+                <button aria-label={`Remover ${m.name}`} onClick={() => { setModels(models.filter((x) => x.id !== m.id)); if (preferences.imageModelId === m.id) setPreferences({ ...preferences, imageModelId: "" }); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Trash2 size={16} strokeWidth={1.5} /></button>
+              </>}
             </div>
           </div>
         ))}
@@ -129,8 +131,9 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, se
   );
 }
 
-function MarketTab({ setDraft, setTab }: { setDraft: (draft: Draft) => void; setTab: (tab: Tab) => void }) {
-  return <><Header title="Marketplace" desc="Escolha um provedor para preencher a URL. A lista de modelos sempre vem da sua própria API." /><div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+function MarketTab({ setDraft, setTab, onStarter }: { setDraft: (draft: Draft) => void; setTab: (tab: Tab) => void; onStarter: () => void }) {
+  return <><Header title="Marketplace" desc="Use a conta iniciante sem cadastro ou configure um provedor com a sua chave." /><div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-panel-2/40 px-4 py-4"><div className="min-w-0"><div className="text-sm font-medium text-foreground">Conta iniciante SpikerGateway</div><div className="mt-1 text-xs leading-5 text-muted-foreground">8 modelos gratuitos do catálogo, sem criar conta ou colar chave.</div></div><button className={primaryCls} onClick={onStarter}>Usar agora</button></div>
     {PROVIDERS.map((provider) => <div key={provider.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3"><div className="min-w-0"><div className="text-sm text-foreground">{provider.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{provider.baseUrl.replace(/^https:\/\//, "")}</div></div><button className={btnCls} onClick={() => { setDraft({ baseUrl: provider.baseUrl, apiKey: "" }); setTab("models"); }}>Configurar<ArrowRight size={14} strokeWidth={1.5} /></button></div>)}
   </div></>;
 }
@@ -144,16 +147,38 @@ const CONNECTOR_INFO: { id: ConnectorId; name: string; icon: typeof Globe2; desc
 ];
 
 function ConnectorsTab({ connectors, setConnectors }: { connectors: Connectors; setConnectors: (value: Connectors) => void }) {
+  const [vpn, setVpn] = useState("");
+  const [checkingVpn, setCheckingVpn] = useState(false);
   function update(id: ConnectorId, patch: Partial<Connectors[ConnectorId]>) { setConnectors({ ...connectors, [id]: { ...connectors[id], ...patch } }); }
+  async function checkVpn() {
+    setCheckingVpn(true); setVpn("");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3500);
+    try {
+      const response = await fetch("http://127.0.0.1:54321/status", { signal: controller.signal });
+      const value = await response.json() as { ok?: boolean };
+      setVpn(response.ok && value.ok ? "Daemon local do SpikerCode detectado." : "O daemon local respondeu, mas não está disponível.");
+    } catch {
+      setVpn("Não encontrei o daemon neste computador. Ele faz parte do pacote desktop do SpikerCode.");
+    } finally { window.clearTimeout(timeout); setCheckingVpn(false); }
+  }
   return <><Header title="Conectores" desc="Todos funcionam na hora, sem criar conta. A IA busca vídeos, músicas e imagens sozinha quando você pede." /><div className="space-y-3">
     {CONNECTOR_INFO.map((item) => {
       const config = connectors[item.id];
       return <section key={item.id} className="rounded-xl border border-border bg-panel-2/30 p-4">
-        <div className="flex items-start gap-3"><item.icon size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="text-sm font-medium text-foreground">{item.name}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p></div><Switch label={`Ativar ${item.name}`} checked={config.enabled} onChange={(v) => update(item.id, { enabled: v })} /></div>
+        <div className="flex items-start gap-3"><item.icon size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="text-sm font-medium text-foreground">{item.name}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p></div><StatusButton label={`Ativar ${item.name}`} active={config.enabled} onClick={() => update(item.id, { enabled: !config.enabled })} /></div>
         {config.enabled && item.credential && <details className="group mt-3 border-t border-border pt-3"><summary className="cursor-pointer list-none text-xs text-subtle hover:text-muted-foreground">Usar chave própria (opcional, mais resultados)</summary><div className="mt-3 grid gap-3"><Field label={item.credential} type="password" value={config.key} onChange={(e) => update(item.id, { key: e.target.value })} placeholder="Deixe vazio para usar sem conta" />{item.id === "google" && <Field label="ID do mecanismo de pesquisa (CX)" value={config.cx} onChange={(e) => update(item.id, { cx: e.target.value })} placeholder="Ex: 012345…" />}</div></details>}
       </section>;
     })}
+    <section className="rounded-xl border border-border bg-panel-2/30 p-4">
+      <div className="flex items-start gap-3"><Network size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="text-sm font-medium text-foreground">ProtonVPN no computador</div><p className="mt-1 text-xs leading-5 text-muted-foreground">Detecta o daemon local do SpikerCode desktop, sem alterar sua conexão.</p></div><button className={btnCls} disabled={checkingVpn} onClick={checkVpn}>{checkingVpn ? <LoaderCircle size={14} className="animate-spin" strokeWidth={1.5} /> : <Network size={14} strokeWidth={1.5} />}{checkingVpn ? "Verificando" : "Verificar"}</button></div>
+      {vpn && <p role="status" className="mt-3 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">{vpn}</p>}
+    </section>
   </div></>;
+}
+
+function StatusButton({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return <button type="button" aria-label={label} aria-pressed={active} onClick={onClick} className={`h-8 w-[74px] shrink-0 rounded-md border text-xs transition-colors ${active ? "border-online/30 bg-online/5 text-online" : "border-border bg-deep text-muted-foreground hover:text-foreground"}`}>{active ? "Ativo" : "Inativo"}</button>;
 }
 
 function Toggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {

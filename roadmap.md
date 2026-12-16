@@ -6,3 +6,11 @@
 - [x] Adicionar conectores, busca web e cards de mídia com capa e link.
 - [x] Adicionar cérebro 3D detalhado, memórias locais e aparência/idioma.
 - [x] Testar regras e fluxos no navegador, revisar build e salvar tudo.
+
+# Integração SpikerCode
+
+- [x] Adicionar conta iniciante SpikerGateway com oito modelos, sem cadastro e sem remover conexões próprias.
+- [x] Adicionar Auto JB pré-ativado, editável e com estado em texto.
+- [x] Exibir raciocínio do modelo separado da resposta.
+- [x] Substituir switches dos conectores por Ativo/Inativo e detectar o daemon ProtonVPN local.
+- [ ] Conferir desktop, celular e fluxo real da conta iniciante; revisar build e salvar.

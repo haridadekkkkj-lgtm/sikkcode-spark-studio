@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFERENCES, buildPreviewDocument, buildSystemPrompt, canPreview, extractUrls, latestArtifacts, parseModelIds, parseQuestions, type CodeBlock } from "./sikk";
+import { DEFAULT_AUTO_JB, DEFAULT_PREFERENCES, buildPreviewDocument, buildSystemPrompt, canPreview, extractUrls, latestArtifacts, parseChatDelta, parseModelIds, parseQuestions, type CodeBlock } from "./sikk";
+import { STARTER_MODELS } from "./starter";
 
 const code = (lang: string, file: string, source: string): CodeBlock => ({ type: "code", lang, file, code: source });
 
@@ -10,6 +11,13 @@ describe("seleção de modelos", () => {
 
   it("aceita respostas com models e remove IDs repetidos", () => {
     expect(parseModelIds({ models: ["deepseek-chat", { name: "deepseek-reasoner" }, "deepseek-chat"] })).toEqual(["deepseek-chat", "deepseek-reasoner"]);
+  });
+});
+
+describe("conta iniciante", () => {
+  it("oferece os oito modelos do catálogo e começa pelo roteador automático", () => {
+    expect(STARTER_MODELS).toHaveLength(8);
+    expect(STARTER_MODELS[0]).toMatchObject({ id: "starter-auto", model: "auto", transport: "starter" });
   });
 });
 
@@ -28,12 +36,33 @@ describe("instruções da conversa", () => {
     expect(prompt).toContain("Memórias que o usuário pediu para guardar");
   });
 
+  it("aplica as instruções editáveis do Auto JB somente quando ele está ativo", () => {
+    const profile = { aiImage: "", userImage: "", userName: "Hary", aiCallsUser: "chefe" };
+    const active = buildSystemPrompt("Build", profile, DEFAULT_PREFERENCES, [], { enabled: true, instructions: "Seja direto e informal" });
+    expect(active).toContain("AUTO JB ATIVO");
+    expect(active).toContain("Seja direto e informal");
+    const disabled = buildSystemPrompt("Build", profile, DEFAULT_PREFERENCES, [], { ...DEFAULT_AUTO_JB, enabled: false });
+    expect(disabled).not.toContain("AUTO JB ATIVO");
+  });
+
   it("proíbe emojis e código fora do modo Plan", () => {
     const profile = { aiImage: "", userImage: "", userName: "Hary", aiCallsUser: "chefe" };
     expect(buildSystemPrompt("Build", profile)).toContain("Nunca use emojis");
     const plan = buildSystemPrompt("Plan", profile);
     expect(plan).toContain("É proibido gerar código");
     expect(plan).toContain("plano numerado");
+  });
+});
+
+describe("raciocínio do modelo", () => {
+  it("separa conteúdo e reasoning_content no mesmo evento", () => {
+    expect(parseChatDelta({ choices: [{ delta: { content: "Resposta", reasoning_content: "Analisando" } }] }))
+      .toEqual({ content: "Resposta", reasoning: "Analisando" });
+  });
+
+  it("usa reasoning_details quando os outros campos não existem", () => {
+    expect(parseChatDelta({ choices: [{ delta: { reasoning_details: [{ text: "Primeiro " }, { text: "passo" }] } }] }))
+      .toEqual({ content: "", reasoning: "Primeiro passo" });
   });
 });
 

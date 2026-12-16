@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Eye } from "lucide-react";
+import { Check, ChevronDown, Copy, Eye } from "lucide-react";
 import { canPreview, parseBlocks, parseQuestions, type CodeBlock, type Question } from "@/lib/sikk";
 import { Button } from "@/components/ui/button";
 
@@ -32,6 +32,13 @@ function QuestionBox({ code, onAnswer }: { code: string; onAnswer?: ((question: 
   return <div className="space-y-3">{questions.map((q: Question, index) => <section key={q.question} className="rounded-xl border border-border bg-panel p-4"><div className="mb-1 text-xs text-subtle">Escolha uma opção</div><h3 className="text-sm font-medium leading-6 text-foreground">{q.question}</h3><div className="mt-3 flex flex-wrap gap-2">{q.options.map((option) => <button key={option} disabled={Boolean(answers[index])} onClick={() => { setAnswers((old) => ({ ...old, [index]: option })); onAnswer?.(q.question, option); }} className={`min-h-9 rounded-lg border px-3 text-left text-xs transition-colors disabled:opacity-50 ${answers[index] === option ? "border-primary bg-secondary text-secondary-foreground" : "border-border bg-panel-2 text-muted-foreground hover:border-white/20 hover:text-foreground"}`}>{option}</button>)}</div></section>)}</div>;
 }
 
-export function Rich({ text, onOpen, onAnswer }: { text: string; onOpen?: (code: string) => void; onAnswer?: (question: string, answer: string) => void }) {
-  return <div className="space-y-3 text-sm leading-7 text-foreground/85">{parseBlocks(text).map((b, i) => b.type === "code" ? b.lang.toLowerCase() === "sikk-questions" ? <QuestionBox key={i} code={b.code} onAnswer={onAnswer} /> : <CodeView key={i} b={b} onOpen={() => onOpen?.(b.code)} /> : <TextBlock key={i} text={b.text} />)}</div>;
+function ReasoningBlock({ text }: { text: string }) {
+  return <details className="overflow-hidden rounded-xl border border-border bg-panel">
+    <summary className="flex h-10 cursor-pointer list-none items-center gap-2 px-3 text-xs text-muted-foreground transition-colors hover:text-foreground"><ChevronDown size={14} strokeWidth={1.5} />Raciocínio do modelo</summary>
+    <div className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words border-t border-border px-3 py-3 font-mono text-xs leading-6 text-muted-foreground">{text}</div>
+  </details>;
+}
+
+export function Rich({ text, reasoning, onOpen, onAnswer }: { text: string; reasoning?: string | undefined; onOpen?: (code: string) => void; onAnswer?: (question: string, answer: string) => void }) {
+  return <div className="space-y-3 text-sm leading-7 text-foreground/85">{reasoning && <ReasoningBlock text={reasoning} />}{parseBlocks(text).map((b, i) => b.type === "code" ? b.lang.toLowerCase() === "sikk-questions" ? <QuestionBox key={i} code={b.code} onAnswer={onAnswer} /> : <CodeView key={i} b={b} onOpen={() => onOpen?.(b.code)} /> : <TextBlock key={i} text={b.text} />)}</div>;
 }

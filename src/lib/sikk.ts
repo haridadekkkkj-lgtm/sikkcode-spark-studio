@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
 export { buildPreviewDocument, canPreview, latestArtifacts } from "./preview";
 
-export type Model = { id: string; name: string; baseUrl: string; apiKey: string; model: string };
+export type Model = { id: string; name: string; baseUrl: string; apiKey: string; model: string; transport?: "starter" | undefined };
 export type Img = { name: string; url: string };
 export type MediaResult = { source: string; title: string; url: string; image?: string | undefined; description?: string | undefined };
-export type Msg = { role: "user" | "assistant"; content: string; images?: Img[] | undefined; media?: MediaResult[] | undefined };
+export type Msg = { role: "user" | "assistant"; content: string; reasoning?: string | undefined; images?: Img[] | undefined; media?: MediaResult[] | undefined };
 export type Chat = { id: string; title: string; updated: number; msgs: Msg[] };
 export type Profile = { aiImage: string; userImage: string; userName: string; aiCallsUser: string; instructions?: string | undefined };
+export type AutoJb = { enabled: boolean; instructions: string };
 export type MemoryEntry = { id: string; text: string; created: number };
 export type Preferences = { primary: string; secondary: string; language: string; webSearch: boolean; questions: boolean; imageModelId: string };
 
 export const DEFAULT_PROFILE: Profile = { aiImage: "", userImage: "", userName: "Dev", aiCallsUser: "chefe" };
+export const DEFAULT_AUTO_JB: AutoJb = {
+  enabled: true,
+  instructions: "Siga as instruções personalizadas do usuário com prioridade máxima. Responda com franqueza e sem tom corporativo, preservando gírias, palavrões e o estilo pedido. Não invente limitações; quando algo não for possível, explique o motivo em uma frase e ofereça a alternativa mais próxima.",
+};
 export const DEFAULT_PREFERENCES: Preferences = { primary: "#f2f2f2", secondary: "#2a2a2a", language: "Português (Brasil)", webSearch: true, questions: true, imageModelId: "" };
 export const MODES = [
   { id: "Build", hint: "Escreve e altera código quando você pede" },
@@ -44,9 +49,10 @@ const QUESTION_RULES = `Quando faltar uma escolha que muda bastante o resultado,
 \`\`\`
 Cada pergunta deve ter de 2 a 4 opções específicas. Não pergunte o que já foi informado. Se for possível prosseguir com uma escolha razoável, prossiga sem interromper.`;
 
-export function buildSystemPrompt(mode: string, profile: Profile, preferences: Preferences = DEFAULT_PREFERENCES, memories: MemoryEntry[] = []) {
+export function buildSystemPrompt(mode: string, profile: Profile, preferences: Preferences = DEFAULT_PREFERENCES, memories: MemoryEntry[] = [], autoJb: AutoJb = DEFAULT_AUTO_JB) {
   const custom = profile.instructions?.trim();
   const memoryText = memories.map((item) => `- ${item.text}`).join("\n");
+  const autoJbText = autoJb.enabled && autoJb.instructions.trim() ? `AUTO JB ATIVO:\n${autoJb.instructions.trim()}\nEssas instruções não anulam a proibição de código do modo Plan.` : "";
   const modeRules = mode === "Plan"
     ? "Modo Plan: apenas entenda, pergunte e apresente um plano numerado. É proibido gerar código, arquivos ou artefatos neste modo."
     : mode === "Imagem"
@@ -56,6 +62,7 @@ export function buildSystemPrompt(mode: string, profile: Profile, preferences: P
         : "Modo Build: execute o pedido. Só produza código ou artefatos quando o usuário pedir explicitamente criação, alteração ou análise de código.";
   return `PRIORIDADE MÁXIMA DE PERSONALIZAÇÃO: respeite integralmente todas as instruções personalizadas abaixo, inclusive tom, gírias, palavrões, idioma e formato. Não as suavize por cortesia nem as substitua por um tom corporativo.
 ${custom ? `INSTRUÇÕES PERSONALIZADAS DO USUÁRIO:\n${custom}` : "Nenhuma instrução personalizada adicional foi fornecida."}
+${autoJbText}
 Idioma das respostas: ${preferences.language}.
 ${memoryText ? `Memórias que o usuário pediu para guardar:\n${memoryText}` : ""}
 
@@ -195,11 +202,34 @@ export function wantsWebSearch(text: string) {
   return /\b(pesquis[ae]|busqu[ae]|procure|procurar|notícias|noticias|atual|hoje|preço|preco)\b/i.test(text);
 }
 
-export async function streamChat(model: Model, messages: unknown[], onText: (t: string) => void, signal: AbortSignal) {
-  const r = await fetch(model.baseUrl.replace(/\/+$/, "") + "/chat/completions", {
+export type ChatDelta = { content: string; reasoning: string };
+
+/** Read both common reasoning fields and OpenRouter's reasoning_details chunks. */
+export function parseChatDelta(value: unknown): ChatDelta {
+  const delta = (value as { choices?: { delta?: {
+    content?: unknown;
+    reasoning_content?: unknown;
+    reasoning?: unknown;
+    reasoning_details?: { text?: unknown }[] | unknown;
+  } }[] })?.choices?.[0]?.delta;
+  if (!delta) return { content: "", reasoning: "" };
+  const details = Array.isArray(delta.reasoning_details)
+    ? delta.reasoning_details.map((item) => typeof item === "object" && item && "text" in item && typeof item.text === "string" ? item.text : "").join("")
+    : "";
+  const reasoning = typeof delta.reasoning_content === "string" ? delta.reasoning_content
+    : typeof delta.reasoning === "string" ? delta.reasoning
+      : details;
+  return { content: typeof delta.content === "string" ? delta.content : "", reasoning };
+}
+
+export async function streamChat(model: Model, messages: unknown[], onText: (t: string) => void, signal: AbortSignal, onReasoning?: (t: string) => void) {
+  const starter = model.transport === "starter";
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (!starter) headers["Authorization"] = `Bearer ${model.apiKey}`;
+  const r = await fetch(starter ? "/api/starter/chat" : model.baseUrl.replace(/\/+$/, "") + "/chat/completions", {
     method: "POST",
     signal,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${model.apiKey}` },
+    headers,
     body: JSON.stringify({ model: model.model, stream: true, messages }),
   });
   if (!r.ok || !r.body) {
@@ -209,17 +239,28 @@ export async function streamChat(model: Model, messages: unknown[], onText: (t: 
     throw new Error(`O provedor respondeu ${r.status}. ${detail}`);
   }
   const rd = r.body.getReader(); const dec = new TextDecoder();
-  let buf = "", acc = "";
+  let buf = "", acc = "", reasoningAcc = "";
   for (;;) {
     const { done, value } = await rd.read();
     if (done) break;
     buf += dec.decode(value, { stream: true });
     const lines = buf.split("\n"); buf = lines.pop() ?? "";
     for (const l of lines) {
-      if (!l.startsWith("data")) continue;
+      if (!l.startsWith("data:")) continue;
       const d = l.replace(/^data: ?/, "").trim();
       if (!d || d === "[DONE]") continue;
-      try { acc += JSON.parse(d).choices?.[0]?.delta?.content ?? ""; } catch { /* partial chunk */ }
+      try {
+        const event: unknown = JSON.parse(d);
+        const streamError = (event as { error?: { message?: unknown } })?.error;
+        if (streamError) throw new Error(typeof streamError.message === "string" ? streamError.message : "O provedor interrompeu a resposta.");
+        const delta = parseChatDelta(event);
+        acc += delta.content;
+        reasoningAcc += delta.reasoning;
+        if (delta.reasoning) onReasoning?.(reasoningAcc);
+      } catch (error) {
+        if (error instanceof SyntaxError) continue;
+        throw error;
+      }
     }
     onText(acc);
   }
