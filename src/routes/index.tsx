@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Boxes, Brain, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plug, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DEFAULT_AUTO_JB, DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, contrastForeground, extractUrls, hexToOklch, isSiteRequest, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, wantsWebSearch, type AutoJb, type Chat, type CodeBlock, type Img, type MediaResult, type MemoryEntry, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
+import { DEFAULT_AUTO_JB, DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, chatsInSpace, contrastForeground, extractUrls, hexToOklch, isSiteRequest, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, wantsWebSearch, type AutoJb, type Chat, type CodeBlock, type Img, type MediaResult, type MemoryEntry, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
 import { STARTER_MODELS } from "@/lib/starter";
 import { DEFAULT_CONNECTORS, collectMedia, searchWeb, wantsImagesForSite, wantsMedia, type Connectors } from "@/lib/connectors";
 import { AiAvatar, Kbd, UserAvatar } from "@/components/sikk/Avatar";
@@ -44,6 +44,8 @@ function App() {
   const [chats, setChats] = useStored<Chat[]>("sk.chats", []);
   const [memories, setMemories] = useStored<MemoryEntry[]>("sk.memories", []);
   const [chatId, setChatId] = useState<string>("");
+  const [space, setSpace] = useState<"dev" | "real">("dev");
+  const real = space === "real";
   const [mode, setMode] = useState("Build");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,7 +70,8 @@ function App() {
   const availableModels = useMemo(() => [...STARTER_MODELS, ...models.filter((model) => model.transport !== "starter")], [models]);
   const current = availableModels.find((m) => m.id === sel) ?? availableModels[0];
   const updateModels = (next: Model[]) => setModels(next.filter((model) => model.transport !== "starter"));
-  const chat = chats.find((c) => c.id === chatId);
+  const visibleChats = chatsInSpace(chats, space);
+  const chat = visibleChats.find((c) => c.id === chatId);
   const msgs = chat?.msgs ?? [];
   const artifacts = useMemo(() => latestArtifacts(msgs.filter((m) => m.role === "assistant").flatMap((m) => parseBlocks(m.content).filter((b): b is CodeBlock => b.type === "code" && b.lang.toLowerCase() !== "sikk-questions"))), [msgs]);
 
@@ -102,9 +105,13 @@ function App() {
       if ((e.metaKey || e.ctrlKey) && e.key === ",") { e.preventDefault(); setSettings({ open: true, tab: "models" }); }
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [space, busy]);
 
-  function newChat() { setChatId(""); setInput(""); setFiles([]); setImgs([]); setAttachmentError(""); setSide(false); taRef.current?.focus(); }
+  function newChat(target: "dev" | "real" = space) {
+    if (busy) return;
+    setSpace(target); setChatId(""); setInput(""); setFiles([]); setImgs([]); setAttachmentError(""); setSide(false); setArt((a) => ({ ...a, open: false }));
+    if (window.innerWidth >= 768) taRef.current?.focus(); else taRef.current?.blur();
+  }
   const openSettings = (tab: Tab) => { setSide(false); setSettings({ open: true, tab }); };
 
   async function attach(incoming: File[]) {
@@ -125,8 +132,9 @@ function App() {
 
   async function send() {
     const text = input.trim();
+    const activeMode = real ? "Na Real" : mode;
     if ((!text && !files.length && !imgs.length) || busy || attaching) return;
-    if (mode === "Imagem" && imgs.length) { setAttachmentError("O modo Imagem cria imagens a partir de texto; edição de imagens não é suportada por este botão."); return; }
+    if (activeMode === "Imagem" && imgs.length) { setAttachmentError("O modo Imagem cria imagens a partir de texto; edição de imagens não é suportada por este botão."); return; }
     const full = text + files.map((a) => `\n\n\`\`\`${a.name}\n${a.text}\n\`\`\``).join("");
     const userMsg: Msg = { role: "user", content: full, images: imgs.length ? imgs : undefined };
     const id = chatId || crypto.randomUUID();
@@ -136,7 +144,7 @@ function App() {
     let reasoning = "";
     const write = (content: string, images?: Img[], mediaItems?: MediaResult[]) => setChats((cs) => {
       const assistant: Msg = { role: "assistant", content, ...(reasoning ? { reasoning } : {}), ...(images?.length ? { images } : {}), ...(mediaItems?.length ? { media: mediaItems } : {}) };
-      const c: Chat = { id, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, assistant] };
+      const c: Chat = { id, space, title: (cs.find((x) => x.id === id)?.title ?? text.slice(0, 48)) || "Imagem", updated: Date.now(), msgs: [...history, assistant] };
       return [c, ...cs.filter((x) => x.id !== id)];
     });
     setChatId(id); setInput(""); setFiles([]); setImgs([]); write("");
@@ -152,9 +160,9 @@ function App() {
     const sig = abort.current.signal;
     let contentForApi = full;
     const site = isSiteRequest(text);
-    setKind(mode === "Imagem" ? "image" : site ? "site" : "chat");
+    setKind(activeMode === "Imagem" ? "image" : site ? "site" : "chat");
     try {
-      if (mode === "Imagem") {
+      if (activeMode === "Imagem") {
         const imageModel = availableModels.find((model) => model.id === preferences.imageModelId);
         if (!imageModel || imageModel.transport === "starter") {
           write("Escolha um modelo próprio compatível em **Configurações → Modelos → Usar para imagens**. A conta iniciante não gera imagens e o SikkCode não troca o modelo por você.");
@@ -191,7 +199,7 @@ function App() {
       }
       setStep(1);
       const apiHistory = [...msgs, { ...userMsg, content: contentForApi }];
-      const apiMsgs = [{ role: "system", content: buildSystemPrompt(mode, profile, preferences, memories, autoJb) }, ...apiHistory.map((m) => m.images?.length
+      const apiMsgs = [{ role: "system", content: buildSystemPrompt(activeMode, profile, preferences, memories, autoJb) }, ...apiHistory.map((m) => m.images?.length
         ? { role: m.role, content: [{ type: "text", text: m.content || "Analise a imagem" }, ...m.images.map((im) => ({ type: "image_url", image_url: { url: im.url } }))] }
         : { role: m.role, content: m.content })];
       await streamChat(current, apiMsgs, (t) => { latestText = t; setStep((s) => (t.includes("```") ? Math.max(s, 3) : Math.max(s, 2))); write(t, undefined, media); }, sig, (value) => { reasoning = value; write(latestText, undefined, media); });
@@ -230,10 +238,10 @@ function App() {
           }}
           placeholder={narrow ? "Pergunte qualquer coisa" : "Pergunte qualquer coisa, cole código ou digite / para comandos"}
           className="block max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-sm leading-6 text-foreground outline-hidden placeholder:text-subtle" />
-        <div className="flex items-center justify-between gap-2 p-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-2">
           <div className="flex min-w-0 items-center gap-0.5">
             <DropdownMenu>
-              <DropdownMenuTrigger className={chipCls}>{mode}<ChevronDown size={14} strokeWidth={1.5} /></DropdownMenuTrigger>
+              <DropdownMenuTrigger className={chipCls} disabled={real || busy}>{real ? "Na Real" : mode}<ChevronDown size={14} strokeWidth={1.5} /></DropdownMenuTrigger>
               <DropdownMenuContent align="start" className={menuCls}>
                 {MODES.map((m) => (
                   <DropdownMenuItem key={m.id} onSelect={() => setMode(m.id)} className="flex items-start gap-2 rounded-lg px-2 py-2">
@@ -245,7 +253,7 @@ function App() {
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger className={`${chipCls} min-w-0`}>
-                <span className="max-w-36 truncate">{current?.name ?? "Sem modelo"}</span><ChevronDown size={14} strokeWidth={1.5} />
+                <span className="max-w-24 truncate sm:max-w-36">{current?.name ?? "Sem modelo"}</span><ChevronDown size={14} strokeWidth={1.5} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className={menuCls}>
                 {availableModels.map((m) => (
@@ -293,16 +301,20 @@ function App() {
         <button aria-label="Fechar menu" onClick={() => setSide(false)} className={`${iconBtn} md:hidden`}><X size={16} strokeWidth={1.5} /></button>
       </div>
       <div className="px-3">
-        <button onClick={newChat} className="flex h-9 w-full items-center justify-between rounded-lg border border-border bg-panel-2 px-3 text-sm text-foreground transition-colors hover:bg-white/5">
+        <button onClick={() => newChat()} disabled={busy} className="flex h-9 w-full items-center justify-between rounded-lg border border-border bg-panel-2 px-3 text-sm text-foreground transition-colors hover:bg-white/5">
           <span className="flex items-center gap-2"><Plus size={16} strokeWidth={1.5} />Nova conversa</span><span className="flex gap-0.5"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
         </button>
       </div>
-      <div className="mt-6 px-5 pb-2 text-xs text-subtle">Conversas</div>
+      <nav aria-label="Áreas do SikkCode" className="mt-4 space-y-1 px-3">
+        <button aria-pressed={!real} disabled={busy} onClick={() => newChat("dev")} className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-sm transition-colors ${!real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><Code2 size={16} strokeWidth={1.5} />Desenvolvimento</button>
+        <button aria-pressed={real} disabled={busy} onClick={() => newChat("real")} className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-sm transition-colors ${real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><MessageSquare size={16} strokeWidth={1.5} />Na Real</button>
+      </nav>
+      <div className="mt-4 px-5 pb-2 text-xs text-subtle">{real ? "Conversas · Na Real" : "Conversas"}</div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
-        {chats.length === 0 && <p className="px-2 text-xs text-subtle">Nenhuma conversa ainda</p>}
-        {chats.map((c) => (
+        {visibleChats.length === 0 && <p className="px-2 text-xs text-subtle">Nenhuma conversa ainda</p>}
+        {visibleChats.map((c) => (
           <div key={c.id} className={`group flex h-8 items-center rounded-lg pr-1 transition-colors ${c.id === chatId ? "bg-panel-2 shadow-[inset_0_0_0_1px_var(--border)]" : "hover:bg-white/5"}`}>
-            <button onClick={() => { setChatId(c.id); setSide(false); }} className={`flex min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm ${c.id === chatId ? "text-foreground" : "text-muted-foreground"}`}>
+            <button disabled={busy} onClick={() => { taRef.current?.blur(); setChatId(c.id); setSide(false); setArt((a) => ({ ...a, open: false })); }} className={`flex min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm ${c.id === chatId ? "text-foreground" : "text-muted-foreground"}`}>
               <MessageSquare size={16} strokeWidth={1.5} className="shrink-0" /><span className="truncate">{c.title}</span>
             </button>
             <button aria-label={`Apagar ${c.title}`} onClick={() => { setChats(chats.filter((x) => x.id !== c.id)); if (c.id === chatId) setChatId(""); }} className="grid h-6 w-6 shrink-0 place-items-center rounded text-subtle opacity-100 hover:text-foreground md:opacity-0 md:group-hover:opacity-100"><Trash2 size={14} strokeWidth={1.5} /></button>
@@ -332,7 +344,7 @@ function App() {
         <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="flex min-w-0 items-center gap-2">
             <button aria-label="Abrir menu" onClick={() => setSide(true)} className={`${iconBtn} md:hidden`}><PanelLeft size={16} strokeWidth={1.5} /></button>
-            <span className="truncate text-sm text-muted-foreground">{chat?.title ?? "Nova conversa"}</span>
+            <span className="truncate text-sm text-muted-foreground">{chat?.title ?? (real ? "Na Real" : "Nova conversa")}</span>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {artifacts.length > 0 && <button aria-label="Mostrar artefatos" title="Código e preview" onClick={() => setArt((a) => ({ ...a, open: !a.open }))} className={iconBtn}><PanelRight size={16} strokeWidth={1.5} /></button>}
@@ -342,10 +354,14 @@ function App() {
           {!started ? (
             <main className="flex flex-1 flex-col items-center justify-center px-4 pb-12 fade-in">
               <div className="mb-8 text-center">
-                <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">SikkCode <span className="text-subtle">v1</span></h1>
-                <p className="mt-3 text-sm text-muted-foreground">Agente de desenvolvimento que roda com os seus modelos</p>
+                <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{real ? "Na Real" : <>SikkCode <span className="text-subtle">v1</span></>}</h1>
+                <p className="mt-3 text-sm text-muted-foreground">{real ? "Menos enrolação. Uma resposta que dá para usar." : "Agente de desenvolvimento que roda com os seus modelos"}</p>
               </div>
+              {real && <div className="mb-6 grid w-full max-w-3xl gap-2 sm:grid-cols-3">
+                {[["Sair da procrastinação", "Como parar de procrastinar e começar hoje?"], ["Aprender programação", "Como aprender programação sem colecionar cursos?"], ["Tirar uma ideia do papel", "Como tirar minha ideia de app do papel sem complicar tudo?"]] .map(([label, question]) => <button key={label} onClick={() => { setInput(question ?? ""); taRef.current?.focus(); }} className="rounded-lg border border-border bg-panel px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:text-foreground">{label}</button>)}
+              </div>}
               {prompt}
+              {real && <p className="mt-3 max-w-xl text-center text-xs leading-5 text-subtle">Humor original, analogias simples e passos práticos. Sem vínculo com o canal Bem fácil, na real.</p>}
               {models.length === 0 && (
                 <button onClick={() => openSettings("market")} className="mt-6 inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
                   <Boxes size={14} strokeWidth={1.5} />Conta iniciante pronta: 8 modelos sem chave
@@ -360,7 +376,7 @@ function App() {
                     <div key={i} className="flex gap-3 sm:gap-4 fade-in">
                       {m.role === "user" ? <UserAvatar src={profile.userImage} name={profile.userName} /> : <AiAvatar src={profile.aiImage} />}
                       <div className="min-w-0 flex-1 pt-0.5">
-                        <div className="mb-1 text-xs text-subtle">{m.role === "user" ? profile.userName : "SikkCode"}</div>
+                        <div className="mb-1 text-xs text-subtle">{m.role === "user" ? profile.userName : real ? "Na Real" : "SikkCode"}</div>
                         {m.images && <div className="mb-2 flex flex-wrap gap-2">{m.images.map((im, j) => <img key={j} src={im.url} alt={im.name} className="max-h-72 max-w-full rounded-lg border border-border object-contain" />)}</div>}
                         {m.role === "assistant" && m.images?.map((im, j) => <Button key={j} variant="ghost" size="sm" asChild><a href={im.url} download={im.name} target="_blank" rel="noopener noreferrer"><Download />Baixar imagem</a></Button>)}
                         {m.media?.length ? <MediaCards items={m.media} /> : null}

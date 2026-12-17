@@ -54,7 +54,7 @@ export function Settings(p: {
             {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} onStarter={() => { p.onPick("starter-auto"); p.setTab("models"); }} />}
             {p.tab === "connectors" && <ConnectorsTab connectors={p.connectors} setConnectors={p.setConnectors} />}
             {p.tab === "appearance" && <AppearanceTab preferences={p.preferences} setPreferences={p.setPreferences} />}
-            {p.tab === "profile" && <ProfileTab {...p} />}
+            {p.tab === "profile" && <><ProfileTab {...p} /><details className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground"><summary className="cursor-pointer">Referências do agente</summary><div className="mt-3 space-y-2 leading-5"><p>Diretrizes visuais adaptadas de <a href="https://github.com/heydamir/unslop" target="_blank" rel="noopener noreferrer" className="underline">unslop, de Damir Sokolovsky</a> (CC BY 4.0), e <a href="https://github.com/struqapp/struq-design" target="_blank" rel="noopener noreferrer" className="underline">Struq</a> (MIT). Aplicadas aos sites gerados; sem instalar ferramentas externas.</p><p>Toolkit: apenas orientações textuais de planejamento e revisão. Os módulos anunciados não estavam no repositório; nenhum binário foi executado.</p><p>Arthur Morgan: tom técnico adaptado, sem remover proteções. Na Real: humor original inspirado em explicações diretas, sem vínculo com o canal e sem alegar análise de todos os vídeos.</p></div></details></>}
           </div>
         </div>
       </DialogContent>
@@ -182,7 +182,7 @@ function StatusButton({ label, active, onClick }: { label: string; active: boole
 }
 
 function Toggle({ label, description, checked, onChange }: { label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border p-4"><span><span className="block text-sm text-foreground">{label}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span></span><Switch label={label} checked={checked} onChange={onChange} /></label>;
+  return <div className="flex items-start justify-between gap-4 rounded-xl border border-border p-4"><span><span className="block text-sm text-foreground">{label}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span></span><StatusButton label={label} active={checked} onClick={() => onChange(!checked)} /></div>;
 }
 
 function AppearanceTab({ preferences, setPreferences }: { preferences: Preferences; setPreferences: (value: Preferences) => void }) {
@@ -206,6 +206,3 @@ function ProfileTab({ profile, setProfile }: { profile: Profile; setProfile: (p:
   return <><Header title="Perfil" desc="Como você aparece no chat e como o agente fala com você" /><div className="space-y-6"><ImagePicker label="Ícone da IA" value={profile.aiImage} onChange={(v) => setProfile({ ...profile, aiImage: v })} preview={<AiAvatar src={profile.aiImage} size={56} />} /><ImagePicker label="Seu ícone" value={profile.userImage} onChange={(v) => setProfile({ ...profile, userImage: v })} preview={<UserAvatar src={profile.userImage} name={profile.userName} size={56} />} /><div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2"><Field label="Seu nome" value={profile.userName} onChange={(e) => setProfile({ ...profile, userName: e.target.value })} /><Field label="Como a IA te chama" value={profile.aiCallsUser} onChange={(e) => setProfile({ ...profile, aiCallsUser: e.target.value })} /></div><label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA<textarea rows={7} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })} placeholder="Responda em português, use gírias, fale palavrão, explique pouco…" className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" /><span className="mt-1.5 block text-subtle">Todas têm prioridade sobre o tom padrão e são enviadas em toda conversa.</span></label></div></>;
 }
 
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={(e) => { e.preventDefault(); onChange(!checked); }} className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${checked ? "border-primary bg-primary" : "border-border bg-deep"}`}><span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full transition-transform ${checked ? "translate-x-4 bg-primary-foreground" : "translate-x-0.5 bg-muted-foreground"}`} /></button>;
-}

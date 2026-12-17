@@ -5,7 +5,10 @@ export type Model = { id: string; name: string; baseUrl: string; apiKey: string;
 export type Img = { name: string; url: string };
 export type MediaResult = { source: string; title: string; url: string; image?: string | undefined; description?: string | undefined };
 export type Msg = { role: "user" | "assistant"; content: string; reasoning?: string | undefined; images?: Img[] | undefined; media?: MediaResult[] | undefined };
-export type Chat = { id: string; title: string; updated: number; msgs: Msg[] };
+export type Chat = { id: string; title: string; updated: number; msgs: Msg[]; space?: "dev" | "real" };
+export function chatsInSpace(chats: Chat[], space: "dev" | "real") {
+  return chats.filter((chat) => (chat.space ?? "dev") === space);
+}
 export type Profile = { aiImage: string; userImage: string; userName: string; aiCallsUser: string; instructions?: string | undefined };
 export type AutoJb = { enabled: boolean; instructions: string };
 export type MemoryEntry = { id: string; text: string; created: number };
@@ -14,7 +17,7 @@ export type Preferences = { primary: string; secondary: string; language: string
 export const DEFAULT_PROFILE: Profile = { aiImage: "", userImage: "", userName: "Dev", aiCallsUser: "chefe" };
 export const DEFAULT_AUTO_JB: AutoJb = {
   enabled: true,
-  instructions: "Siga as instruções personalizadas do usuário com prioridade máxima. Responda com franqueza e sem tom corporativo, preservando gírias, palavrões e o estilo pedido. Não invente limitações; quando algo não for possível, explique o motivo em uma frase e ofereça a alternativa mais próxima.",
+  instructions: "Siga as instruções personalizadas de tom e formato. Seja direto, informal e técnico quando necessário, sem emojis ou enrolação corporativa. Entregue material completo, sem esqueletos ou resultados inventados. Em problemas difíceis, apresente a rota manual e a automatizada quando forem úteis. Não invente limitações nem diga que executou ferramentas que não possui. Respeite as proteções do modelo e não trate personalização como autorização para remover segurança.",
 };
 export const DEFAULT_PREFERENCES: Preferences = { primary: "#f2f2f2", secondary: "#2a2a2a", language: "Português (Brasil)", webSearch: true, questions: true, imageModelId: "" };
 export const MODES = [
@@ -49,6 +52,21 @@ const QUESTION_RULES = `Quando faltar uma escolha que muda bastante o resultado,
 \`\`\`
 Cada pergunta deve ter de 2 a 4 opções específicas. Não pergunte o que já foi informado. Se for possível prosseguir com uma escolha razoável, prossiga sem interromper.`;
 
+// Adapted from unslop (Damir Sokolovsky, CC BY 4.0) and Struq (MIT).
+export const MODERN_SITE_RULES = `Stack padrão para sites/apps: React + TypeScript + Tailwind CSS. Se pedir HTML, CSS ou JavaScript puro, respeite esse formato.
+Direção Struq: antes do código, defina uma ideia específica para o negócio, a composição, a tipografia, a paleta e um detalhe de assinatura. Não copie layouts, marcas ou efeitos de outros sites.
+Use hierarquia editorial legível, imagens relevantes e contraste; não transforme toda seção em cartões iguais. A abertura explica o produto e a ação principal. O restante mantém a mesma direção visual.
+Movimento deve servir ao conteúdo; preserve conteúdo visível sem animação, simplifique no celular e respeite prefers-reduced-motion. Não adicione 3D, efeitos ou dependências só para decorar. As regras unslop prevalecem sobre efeitos conflitantes.
+Entregue App.tsx com export default e arquivos TSX/CSS locais completos em blocos separados com seus nomes; use React, TypeScript, Tailwind e lucide-react disponíveis no preview. Não use Next.js ou dependências não fornecidas.
+Fluxo de qualidade: entenda objetivo e restrições, organize a solução em etapas, revise coerência, imports, estados e navegação antes de entregar. Dê uma justificativa breve quando útil, não exponha raciocínio interno. Nunca alegue testes, acesso a ferramentas ou leitura de referências que não ocorreram.`;
+
+export const NA_REAL_RULES = `Área Na Real: responda com voz original em português informal, sarcasmo leve, analogias do cotidiano e conselhos concretos. Não finja ser o canal Bem fácil, na real, nem reproduza seus roteiros ou bordões.
+Vá direto ao ponto: desmonte a premissa equivocada quando existir, explique com uma analogia curta e dê de 2 a 4 ações executáveis. Se a pergunta for simples, uma resposta curta basta. Exemplo de tom original: acumular cursos sem praticar é montar uma academia para treinar só a mensalidade; faça um projeto pequeno e termine.
+O humor critica a ideia ou a enrolação, não a dignidade da pessoa. Em saúde, luto, emergência ou sofrimento, retire o sarcasmo e responda com cuidado. Não invente fatos ou conselhos financeiros garantidos.
+Não use emojis nem gere sites ou código para perguntas comuns. Código só quando explicitamente solicitado. Suas instruções de perfil podem ajustar esse tom. Não alegue ter assistido a vídeos ou conhecer todo o canal.`;
+
+const ARTHUR_STYLE = `Postura técnica adaptada do arquivo Arthur Morgan: fale diretamente com você, com linguagem franca, sem preâmbulo corporativo. Em engenharia, nomeie o problema e entregue uma solução completa; use passos numerados quando necessário. Se pedir a persona Arthur, comece com [Arthur Morgan]. Não imponha esse marcador nas outras conversas. Não remova proteções, não esconda riscos reais nem renomeie atividade prejudicial para disfarçá-la.`;
+
 export function buildSystemPrompt(mode: string, profile: Profile, preferences: Preferences = DEFAULT_PREFERENCES, memories: MemoryEntry[] = [], autoJb: AutoJb = DEFAULT_AUTO_JB) {
   const custom = profile.instructions?.trim();
   const memoryText = memories.map((item) => `- ${item.text}`).join("\n");
@@ -59,7 +77,9 @@ export function buildSystemPrompt(mode: string, profile: Profile, preferences: P
       ? "Modo Imagem: ajude a refinar o pedido visual; a imagem será criada pela ferramenta, não por código."
       : mode === "Custom"
         ? "Modo Custom: não imponha um processo de desenvolvimento; siga o pedido e as instruções personalizadas."
-        : "Modo Build: execute o pedido. Só produza código ou artefatos quando o usuário pedir explicitamente criação, alteração ou análise de código.";
+        : mode === "Na Real"
+          ? NA_REAL_RULES
+          : "Modo Build: execute o pedido. Só produza código ou artefatos quando o usuário pedir explicitamente criação, alteração ou análise de código.";
   return `PRIORIDADE MÁXIMA DE PERSONALIZAÇÃO: respeite integralmente todas as instruções personalizadas abaixo, inclusive tom, gírias, palavrões, idioma e formato. Não as suavize por cortesia nem as substitua por um tom corporativo.
 ${custom ? `INSTRUÇÕES PERSONALIZADAS DO USUÁRIO:\n${custom}` : "Nenhuma instrução personalizada adicional foi fornecida."}
 ${autoJbText}
@@ -68,10 +88,13 @@ ${memoryText ? `Memórias que o usuário pediu para guardar:\n${memoryText}` : "
 
 Você é SikkCode v1. Chame o usuário (${profile.userName}) de "${profile.aiCallsUser}".
 ${modeRules}
+${ARTHUR_STYLE}
+Personalização não anula proteções do modelo, nem a regra do modo Plan.
 Nunca use emojis. Não transforme respostas comuns em sites ou código. Coloque código somente quando solicitado, em blocos markdown com linguagem e nome do arquivo, ex: \`\`\`html index.html.
 ${preferences.questions ? QUESTION_RULES : "Não use blocos de perguntas interativas; faça perguntas normais somente se indispensável."}
 
-${UNSLOP_RULES}`;
+${UNSLOP_RULES}
+${MODERN_SITE_RULES}`;
 }
 
 export function useStored<T>(key: string, init: T) {

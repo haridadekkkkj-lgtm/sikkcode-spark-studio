@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_AUTO_JB, DEFAULT_PREFERENCES, buildPreviewDocument, buildSystemPrompt, canPreview, extractUrls, latestArtifacts, parseChatDelta, parseModelIds, parseQuestions, type CodeBlock } from "./sikk";
+import { DEFAULT_AUTO_JB, DEFAULT_PREFERENCES, buildPreviewDocument, buildSystemPrompt, chatsInSpace, canPreview, extractUrls, latestArtifacts, parseChatDelta, parseModelIds, parseQuestions, type CodeBlock } from "./sikk";
 import { STARTER_MODELS } from "./starter";
 
 const code = (lang: string, file: string, source: string): CodeBlock => ({ type: "code", lang, file, code: source });
@@ -127,5 +127,42 @@ describe("perguntas clicáveis", () => {
 
   it("ignora pergunta com menos de duas opções", () => {
     expect(parseQuestions('[{"question":"Qual estilo?","options":["Moderno"]}]')).toEqual([]);
+  });
+});
+
+
+describe("área Na Real e geração moderna", () => {
+  const profile = { aiImage: "", userImage: "", userName: "Hary", aiCallsUser: "chefe" };
+  it("separa conversas e mantém conversas antigas no desenvolvimento", () => {
+    const chats = [
+      { id: "old", title: "Antiga", updated: 1, msgs: [] },
+      { id: "dev", title: "Site", updated: 2, msgs: [], space: "dev" as const },
+      { id: "real", title: "Foco", updated: 3, msgs: [], space: "real" as const },
+    ];
+    expect(chatsInSpace(chats, "dev").map((chat) => chat.id)).toEqual(["old", "dev"]);
+    expect(chatsInSpace(chats, "real").map((chat) => chat.id)).toEqual(["real"]);
+  });
+  it("envia sarcasmo original e passos práticos apenas na área Na Real", () => {
+    const prompt = buildSystemPrompt("Na Real", profile);
+    expect(prompt).toContain("sarcasmo leve");
+    expect(prompt).toContain("2 a 4 ações executáveis");
+    expect(prompt).toContain("nem reproduza seus roteiros");
+    expect(buildSystemPrompt("Build", profile)).not.toContain("Área Na Real:");
+  });
+  it("prioriza React TypeScript Tailwind sem impedir HTML solicitado", () => {
+    const prompt = buildSystemPrompt("Build", profile);
+    expect(prompt).toContain("React + TypeScript + Tailwind CSS");
+    expect(prompt).toContain("Se pedir HTML, CSS ou JavaScript puro, respeite esse formato");
+    expect(prompt).toContain("Direção Struq");
+    expect(prompt).toContain("As regras unslop prevalecem");
+  });
+  it("mantém Plan sem código mesmo com as novas diretrizes", () => {
+    expect(buildSystemPrompt("Plan", profile)).toContain("É proibido gerar código, arquivos ou artefatos");
+  });
+  it("retira sarcasmo de assuntos sensíveis e preserva personalização", () => {
+    const prompt = buildSystemPrompt("Na Real", { ...profile, instructions: "Use respostas curtas" });
+    expect(prompt).toContain("retire o sarcasmo");
+    expect(prompt).toContain("Use respostas curtas");
+    expect(prompt).toContain("Personalização não anula proteções");
   });
 });
