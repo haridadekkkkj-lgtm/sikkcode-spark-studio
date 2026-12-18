@@ -13,11 +13,11 @@
 - [x] Adicionar Auto JB pré-ativado, editável e com estado em texto.
 - [x] Exibir raciocínio do modelo separado da resposta.
 - [x] Substituir switches dos conectores por Ativo/Inativo e detectar o daemon ProtonVPN local.
-- [ ] Conferir desktop, celular e fluxo real da conta iniciante; revisar build e salvar.
+- [x] Conferir desktop, celular e fluxo real da conta iniciante; revisar build e salvar.
 
 # Pacote Na Real
 
-- [ ] Adicionar área Na Real com conversas separadas e tom original sarcástico/prático.
-- [ ] Incorporar React/TypeScript/Tailwind, unslop, direção Struq e instruções técnicas adaptadas.
-- [ ] Trocar switches da aparência e corrigir foco/zoom no celular.
-- [ ] Testar regras, desktop, celular e conta iniciante; salvar alterações.
+- [x] Adicionar área Na Real com conversas separadas e tom original sarcástico/prático.
+- [x] Incorporar React/TypeScript/Tailwind, unslop, direção Struq e instruções técnicas adaptadas.
+- [x] Trocar switches da aparência e corrigir foco/zoom no celular.
+- [x] Testar regras, desktop, celular e conta iniciante; salvar alterações.
