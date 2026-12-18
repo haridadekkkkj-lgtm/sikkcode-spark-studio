@@ -59,7 +59,7 @@ export function Settings(p: {
           </div></div>
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {p.tab === "models" && <ModelsTab {...p} draft={draft} setDraft={setDraft} />}
-            {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} onStarter={() => { p.onPick("starter-auto"); p.setTab("models"); }} />}
+            {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} onStarter={() => { p.onPick("silk-default"); p.setTab("models"); }} />}
             {p.tab === "connectors" && <ConnectorsTab connectors={p.connectors} setConnectors={p.setConnectors} />}
             {p.tab === "appearance" && <AppearanceTab preferences={p.preferences} setPreferences={p.setPreferences} />}
             {p.tab === "behavior" && <><Header title="Instruções do agente" desc="Estas regras são enviadas em todas as conversas. Personalização não remove proteções do modelo." /><label className="block text-xs text-muted-foreground">Instruções para a IA<textarea aria-label="Instruções para a IA" rows={10} value={p.profile.instructions ?? ""} onChange={(e) => p.setProfile({ ...p.profile, instructions: e.target.value })} className={`${inputCls} h-auto py-3`} /></label><p className="mt-4 text-xs leading-5 text-subtle">Build escreve código quando solicitado. Plan só pergunta e planeja. Na Real mantém conversas próprias e humor original.</p></>}
@@ -105,14 +105,14 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, se
 
   return (
     <>
-      <section className="mb-6 rounded-xl border border-border p-4"><h2 className="text-sm font-medium">Silk Gateway</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Modelo padrão previsto · default. URL e chave protegidas no servidor. Acesso público não liberado pelo dono; nenhuma chamada consome essa chave. Use suas conexões ou a conta iniciante enquanto isso.</p></section>
+      <section className="mb-6 rounded-xl border border-border p-4"><h2 className="text-sm font-medium">Silk Gateway</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Modelo padrão · default. Pronto para conversar sem configurar uma chave. URL e chave do dono ficam somente no servidor. Você pode adicionar suas próprias conexões abaixo.</p></section>
       <Header title="Modelos" desc="Busque os modelos da sua API e clique nos que quer usar. As chaves ficam só neste navegador." />
       {models.length > 0 && <div className="mb-6 divide-y divide-border overflow-hidden rounded-xl border border-border">
         {models.map((m) => (
           <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4">
             <div className="min-w-0"><div className="truncate text-sm text-foreground">{m.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{m.baseUrl.replace(/^https?:\/\//, "")}</div></div>
             <div className="flex flex-wrap justify-end gap-1">
-              {m.transport === "starter" ? <span className="flex h-8 items-center rounded-md border border-border px-2 text-xs text-muted-foreground">Conta iniciante</span> : <>
+              {m.transport === "starter" ? <span className="flex h-8 items-center rounded-md border border-border px-2 text-xs text-muted-foreground">Padrão</span> : <>
                 <button onClick={() => setPreferences({ ...preferences, imageModelId: m.id })} className={`h-8 rounded-md px-2 text-xs ${preferences.imageModelId === m.id ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-white/5 hover:text-foreground"}`}><Image className="mr-1 inline" size={13} strokeWidth={1.5} />{preferences.imageModelId === m.id ? "Modelo de imagem" : "Usar para imagens"}</button>
                 <button aria-label={`Editar ${m.name}`} onClick={() => { setEditing(m.id); setDraft({ baseUrl: m.baseUrl, apiKey: m.apiKey }); setFound([]); setError(""); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Pencil size={16} strokeWidth={1.5} /></button>
                 <button aria-label={`Remover ${m.name}`} onClick={() => { setModels(models.filter((x) => x.id !== m.id)); if (preferences.imageModelId === m.id) setPreferences({ ...preferences, imageModelId: "" }); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"><Trash2 size={16} strokeWidth={1.5} /></button>
@@ -148,7 +148,7 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, se
 
 function MarketTab({ setDraft, setTab, onStarter }: { setDraft: (draft: Draft) => void; setTab: (tab: Tab) => void; onStarter: () => void }) {
   return <><Header title="Marketplace" desc="Use a conta iniciante sem cadastro ou configure um provedor com a sua chave." /><div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-panel-2/40 px-4 py-4"><div className="min-w-0"><div className="text-sm font-medium text-foreground">Conta iniciante SpikerGateway</div><div className="mt-1 text-xs leading-5 text-muted-foreground">8 modelos gratuitos do catálogo, sem criar conta ou colar chave.</div></div><button className={primaryCls} onClick={onStarter}>Usar agora</button></div>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-panel-2/40 px-4 py-4"><div className="min-w-0"><div className="text-sm font-medium text-foreground">Silk Gateway</div><div className="mt-1 text-xs leading-5 text-muted-foreground">Modelo padrão do app, sem colar chave ou criar conta.</div></div><button className={primaryCls} onClick={onStarter}>Usar agora</button></div>
     {PROVIDERS.map((provider) => <div key={provider.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3"><div className="min-w-0"><div className="text-sm text-foreground">{provider.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{provider.baseUrl.replace(/^https:\/\//, "")}</div></div><button className={btnCls} onClick={() => { setDraft({ baseUrl: provider.baseUrl, apiKey: "" }); setTab("models"); }}>Configurar<ArrowRight size={14} strokeWidth={1.5} /></button></div>)}
   </div></>;
 }

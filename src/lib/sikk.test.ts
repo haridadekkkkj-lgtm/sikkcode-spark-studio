@@ -15,9 +15,9 @@ describe("seleção de modelos", () => {
 });
 
 describe("conta iniciante", () => {
-  it("oferece os oito modelos do catálogo e começa pelo roteador automático", () => {
-    expect(STARTER_MODELS).toHaveLength(8);
-    expect(STARTER_MODELS[0]).toMatchObject({ id: "starter-auto", model: "auto", transport: "starter" });
+  it("oferece somente Silk Gateway como padrão sem credenciais públicas", () => {
+    expect(STARTER_MODELS).toHaveLength(1);
+    expect(STARTER_MODELS[0]).toMatchObject({ id: "silk-default", name: "Silk Gateway", model: "default", transport: "starter", baseUrl: "", apiKey: "" });
   });
 });
 

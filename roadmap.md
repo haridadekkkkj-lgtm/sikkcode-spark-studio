@@ -24,8 +24,8 @@
 
 # Silk Gateway e configurações
 
-- [ ] Ativar Silk Gateway como padrão: bloqueado pelo dono até limites persistentes e autorização; segredos já salvos e nenhuma chamada habilitada.
-- [ ] Silk público bloqueado por escolha do dono: aguarda limites persistentes e autorização de liberação. Não usar limite provisório.
+- [x] Ativar Silk Gateway como padrão único e remover catálogo Spiker, preservando conexões próprias.
+- [ ] Proteção persistente de consumo: requer infraestrutura e definição de teto; acesso público autorizado sem promessa de teto.
 - [x] Organizar configurações em grupos pesquisáveis com instruções, ferramentas, memória, atalhos e backup sem chaves de conexões.
 - [x] Testar regras e configurações no computador/celular, incluindo exportação/restauração; 34 testes e build OK. Resposta Silk não exercitada porque está bloqueado.
 - [ ] Terminal local, Git, agentes autônomos, equipes, MCP e agendamentos: aguardam definição e infraestrutura de execução; não simulados como funções disponíveis.

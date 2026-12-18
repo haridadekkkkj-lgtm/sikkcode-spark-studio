@@ -40,7 +40,7 @@ function App() {
   const [preferences, setPreferences] = useStored<Preferences>("sk.preferences", DEFAULT_PREFERENCES);
   const [autoJb, setAutoJb] = useStored<AutoJb>("sk.autojb", DEFAULT_AUTO_JB);
   const [connectors, setConnectors] = useStored<Connectors>("sk.connectors.v2", DEFAULT_CONNECTORS);
-  const [sel, setSel] = useStored<string>("sk.sel", "starter-auto");
+  const [sel, setSel] = useStored<string>("sk.sel", "silk-default");
   const [chats, setChats] = useStored<Chat[]>("sk.chats", []);
   const [memories, setMemories] = useStored<MemoryEntry[]>("sk.memories", []);
   const [chatId, setChatId] = useState<string>("");

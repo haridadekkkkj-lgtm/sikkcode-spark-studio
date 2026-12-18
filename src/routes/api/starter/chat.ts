@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { STARTER_BASE_URL, STARTER_MODEL_IDS, STARTER_PUBLIC_ID } from "@/lib/starter";
+import { STARTER_MODEL_IDS } from "@/lib/starter";
 
 const MAX_BODY = 2 * 1024 * 1024;
 
@@ -32,16 +32,21 @@ export const Route = createFileRoute("/api/starter/chat")({
             return jsonError("Modelo ou mensagens inválidos.", 400);
           }
 
-          const upstream = await fetch(`${STARTER_BASE_URL}/chat/completions`, {
+          const baseUrl = process.env["SILK_BASE_URL"]?.trim().replace(/\/+$/, "");
+          const apiKey = process.env["SILK_API_KEY"];
+          if (!baseUrl || !apiKey) return jsonError("Silk Gateway ainda não está configurado no servidor.", 503);
+          const endpoint = baseUrl.endsWith("/chat/completions") ? baseUrl : `${baseUrl}/chat/completions`;
+          const upstream = await fetch(endpoint, {
             method: "POST",
             signal: request.signal,
             headers: {
               "Content-Type": "application/json",
               Accept: "text/event-stream",
-              Authorization: `Bearer ${STARTER_PUBLIC_ID}`,
+              Authorization: `Bearer ${apiKey}`,
             },
             body: JSON.stringify({ model: body.model, messages: body.messages, stream: true }),
           });
+          if (!upstream.ok) return jsonError(`Silk Gateway respondeu ${upstream.status}. Tente novamente.`, upstream.status);
           const headers = new Headers({
             "Content-Type": upstream.headers.get("content-type") ?? "application/json; charset=utf-8",
             "Cache-Control": "no-store, no-transform",
@@ -51,7 +56,7 @@ export const Route = createFileRoute("/api/starter/chat")({
           if (gatewayModel) headers.set("X-Gateway-Model", gatewayModel);
           return new Response(upstream.body, { status: upstream.status, headers });
         } catch {
-          return jsonError("A conta iniciante não respondeu. Tente novamente.", 502);
+          return jsonError("Silk Gateway não respondeu. Tente novamente.", 502);
         }
       },
     },
