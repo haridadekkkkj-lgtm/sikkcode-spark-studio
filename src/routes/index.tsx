@@ -398,7 +398,8 @@ function App() {
       <MemoryBrain open={brain} onOpenChange={setBrain} memories={memories} setMemories={setMemories} connectors={connectors} />
       <Settings open={settings.open} tab={settings.tab} setTab={(t) => setSettings({ open: true, tab: t })} onOpenChange={(o) => setSettings((s) => ({ ...s, open: o }))}
         models={availableModels} setModels={updateModels} onPick={setSel} profile={profile} setProfile={setProfile}
-        preferences={preferences} setPreferences={setPreferences} connectors={connectors} setConnectors={setConnectors} />
+        preferences={preferences} setPreferences={setPreferences} connectors={connectors} setConnectors={setConnectors}
+        chats={chats} setChats={setChats} memories={memories} setMemories={setMemories} onBrain={() => { setSettings((s) => ({ ...s, open: false })); setBrain(true); }} />
     </div>
   );
 }

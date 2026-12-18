@@ -1,18 +1,26 @@
 import { useState } from "react";
-import { ArrowRight, Boxes, Check, Globe2, Image, KeyRound, LoaderCircle, Music2, Network, Palette, Pencil, Play, Plus, Plug, Search, Trash2, Upload, UserRound, Video } from "lucide-react";
+import { ArrowRight, Archive, Brain, Shield, SlidersHorizontal, Keyboard, Boxes, Check, Globe2, Image, KeyRound, LoaderCircle, Music2, Network, Palette, Pencil, Play, Plus, Plug, Search, Trash2, Upload, UserRound, Video } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { DEFAULT_PREFERENCES, PROVIDERS, fileToDataUrl, listModels, type Model, type Preferences, type Profile } from "@/lib/sikk";
+import { DEFAULT_PREFERENCES, PROVIDERS, fileToDataUrl, listModels, type Chat, type MemoryEntry, type Model, type Preferences, type Profile } from "@/lib/sikk";
 import { type ConnectorId, type Connectors } from "@/lib/connectors";
+import { createBackup, parseBackup } from "@/lib/backup";
 import { AiAvatar, UserAvatar } from "./Avatar";
 
-export type Tab = "models" | "market" | "connectors" | "appearance" | "profile";
+export type Tab = "models" | "market" | "connectors" | "appearance" | "profile" | "behavior" | "tools" | "memory" | "shortcuts" | "backup" | "security";
 const TABS = [
-  { id: "models" as const, label: "Modelos", icon: KeyRound },
-  { id: "market" as const, label: "Marketplace", icon: Boxes },
-  { id: "connectors" as const, label: "Conectores", icon: Plug },
-  { id: "appearance" as const, label: "Aparência", icon: Palette },
-  { id: "profile" as const, label: "Perfil", icon: UserRound },
+  { id: "models" as const, label: "Modelos", icon: KeyRound, group: "IA e modelos" },
+  { id: "market" as const, label: "Marketplace", icon: Boxes, group: "IA e modelos" },
+  { id: "connectors" as const, label: "Conectores", icon: Plug, group: "Conexões" },
+  { id: "appearance" as const, label: "Aparência", icon: Palette, group: "Interface" },
+  { id: "profile" as const, label: "Perfil", icon: UserRound, group: "Conta e dados" },
+  { id: "behavior" as const, label: "Instruções", icon: SlidersHorizontal, group: "Agente" },
+  { id: "tools" as const, label: "Ferramentas", icon: Shield, group: "Agente" },
+  { id: "memory" as const, label: "Memória", icon: Brain, group: "Agente" },
+  { id: "shortcuts" as const, label: "Atalhos", icon: Keyboard, group: "Interface" },
+  { id: "security" as const, label: "Segurança", icon: Shield, group: "Conta e dados" },
+  { id: "backup" as const, label: "Dados e backup", icon: Archive, group: "Conta e dados" },
 ];
+const GROUPS = ["IA e modelos", "Agente", "Conexões", "Interface", "Conta e dados"];
 type Draft = { baseUrl: string; apiKey: string };
 
 const inputCls = "mt-1.5 h-9 w-full rounded-lg border border-border bg-deep px-3 text-sm text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20";
@@ -29,31 +37,37 @@ export function Settings(p: {
   profile: Profile; setProfile: (p: Profile) => void;
   preferences: Preferences; setPreferences: (value: Preferences) => void;
   connectors: Connectors; setConnectors: (value: Connectors) => void;
+  chats: Chat[]; setChats: (value: Chat[]) => void; memories: MemoryEntry[]; setMemories: (value: MemoryEntry[]) => void; onBrain: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>({ baseUrl: "", apiKey: "" });
+  const [query, setQuery] = useState("");
+  const tabs = TABS.filter((t) => `${t.label} ${t.group}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   return (
     <Dialog open={p.open} onOpenChange={p.onOpenChange}>
       <DialogContent className="flex h-[min(700px,92dvh)] max-w-4xl gap-0 overflow-hidden rounded-2xl border-border bg-panel p-0 sm:rounded-2xl">
-        <nav className="hidden w-48 shrink-0 flex-col gap-1 border-r border-border p-3 sm:flex">
+        <nav className="hidden w-52 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-3 sm:flex">
           <DialogTitle className="px-2 pb-3 pt-1 text-sm font-medium">Configurações</DialogTitle>
           <DialogDescription className="sr-only">Modelos, conectores, aparência e perfil</DialogDescription>
-          {TABS.map((t) => (
-            <button key={t.id} onClick={() => p.setTab(t.id)}
-              className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors ${p.tab === t.id ? "bg-panel-2 text-foreground shadow-[inset_0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground"}`}>
-              <t.icon size={16} strokeWidth={1.5} />{t.label}
-            </button>
-          ))}
+          <input aria-label="Buscar configurações" placeholder="Buscar configurações" value={query} onChange={(e) => setQuery(e.target.value)} className={`${inputCls} mb-3`} />
+          {GROUPS.map((group) => <div key={group}>{tabs.some((t) => t.group === group) && <div className="mb-1 mt-3 px-2 text-xs text-subtle">{group}</div>}{tabs.filter((t) => t.group === group).map((t) => <button key={t.id} aria-pressed={p.tab === t.id} onClick={() => p.setTab(t.id)} className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm ${p.tab === t.id ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:text-foreground"}`}><t.icon size={16} strokeWidth={1.5} />{t.label}</button>)}</div>)}
+          {!tabs.length && <p className="px-2 text-xs text-subtle">Nenhuma configuração encontrada.</p>}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col">
           <DialogTitle className="sr-only">Configurações do SikkCode</DialogTitle>
-          <div className="flex gap-1 overflow-x-auto border-b border-border p-2 pr-12 sm:hidden">
-            {TABS.map((t) => <button key={t.id} onClick={() => p.setTab(t.id)} className={`h-8 shrink-0 rounded-md px-3 text-xs ${p.tab === t.id ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}>{t.label}</button>)}
-          </div>
+          <div className="border-b border-border p-2 pr-12 sm:hidden"><input aria-label="Buscar configurações" placeholder="Buscar configurações" value={query} onChange={(e) => setQuery(e.target.value)} className={inputCls} /><div className="mt-2 flex gap-1 overflow-x-auto">
+            {tabs.map((t) => <button key={t.id} onClick={() => p.setTab(t.id)} className={`h-8 shrink-0 rounded-md px-3 text-xs ${p.tab === t.id ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}>{t.label}</button>)}
+          </div></div>
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {p.tab === "models" && <ModelsTab {...p} draft={draft} setDraft={setDraft} />}
             {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} onStarter={() => { p.onPick("starter-auto"); p.setTab("models"); }} />}
             {p.tab === "connectors" && <ConnectorsTab connectors={p.connectors} setConnectors={p.setConnectors} />}
             {p.tab === "appearance" && <AppearanceTab preferences={p.preferences} setPreferences={p.setPreferences} />}
+            {p.tab === "behavior" && <><Header title="Instruções do agente" desc="Estas regras são enviadas em todas as conversas. Personalização não remove proteções do modelo." /><label className="block text-xs text-muted-foreground">Instruções para a IA<textarea aria-label="Instruções para a IA" rows={10} value={p.profile.instructions ?? ""} onChange={(e) => p.setProfile({ ...p.profile, instructions: e.target.value })} className={`${inputCls} h-auto py-3`} /></label><p className="mt-4 text-xs leading-5 text-subtle">Build escreve código quando solicitado. Plan só pergunta e planeja. Na Real mantém conversas próprias e humor original.</p></>}
+            {p.tab === "tools" && <><Header title="Ferramentas" desc="Controle as funções que o agente realmente possui neste app." /><div className="space-y-3"><Toggle label="Pesquisar na web" description="Ler links públicos e pesquisar informações atuais." checked={p.preferences.webSearch} onChange={(webSearch) => p.setPreferences({ ...p.preferences, webSearch })} /><Toggle label="Perguntas interativas" description="Pedir decisões em cartões clicáveis." checked={p.preferences.questions} onChange={(questions) => p.setPreferences({ ...p.preferences, questions })} /><p className="text-xs leading-5 text-subtle">Anexos são lidos no navegador. O preview usa uma área isolada. Terminal, acesso ao computador, equipes, MCP e rotinas agendadas não estão disponíveis neste app; não há controles fictícios para essas funções.</p></div></>}
+            {p.tab === "memory" && <MemorySettings memories={p.memories} setMemories={p.setMemories} onBrain={p.onBrain} />}
+            {p.tab === "shortcuts" && <><Header title="Atalhos" desc="Comandos disponíveis no SikkCode." /><dl className="divide-y divide-border">{[["Ctrl / ⌘ + K", "Nova conversa"], ["Ctrl / ⌘ + ,", "Configurações"], ["Enter", "Enviar mensagem"], ["Shift + Enter", "Nova linha"]].map(([key, label]) => <div key={key} className="flex justify-between gap-4 py-4 text-sm"><dt>{label}</dt><dd className="font-mono text-xs text-muted-foreground">{key}</dd></div>)}</dl></>}
+            {p.tab === "security" && <><Header title="Segurança" desc="Onde os dados ficam e o que pode ser compartilhado." /><div className="space-y-4 text-sm leading-6 text-muted-foreground"><p>Silk Gateway: a chave e a URL do dono ficam somente no servidor. Não são exibidas aos visitantes.</p><p>Conexões próprias: as chaves ficam neste navegador. Não é um cofre criptografado; outras pessoas com acesso ao dispositivo podem acessá-las.</p><p>Conversas, memórias e instruções são enviadas ao modelo escolhido para responder. Backups locais podem conter conteúdo privado: guarde-os com cuidado.</p><p>O preview é isolado da página principal. O app não tem acesso administrativo ao seu computador.</p></div></>}
+            {p.tab === "backup" && <BackupSettings {...p} />}
             {p.tab === "profile" && <><ProfileTab {...p} /><details className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground"><summary className="cursor-pointer">Referências do agente</summary><div className="mt-3 space-y-2 leading-5"><p>Diretrizes visuais adaptadas de <a href="https://github.com/heydamir/unslop" target="_blank" rel="noopener noreferrer" className="underline">unslop, de Damir Sokolovsky</a> (CC BY 4.0), e <a href="https://github.com/struqapp/struq-design" target="_blank" rel="noopener noreferrer" className="underline">Struq</a> (MIT). Aplicadas aos sites gerados; sem instalar ferramentas externas.</p><p>Toolkit: apenas orientações textuais de planejamento e revisão. Os módulos anunciados não estavam no repositório; nenhum binário foi executado.</p><p>Arthur Morgan: tom técnico adaptado, sem remover proteções. Na Real: humor original inspirado em explicações diretas, sem vínculo com o canal e sem alegar análise de todos os vídeos.</p></div></details></>}
           </div>
         </div>
@@ -91,6 +105,7 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, se
 
   return (
     <>
+      <section className="mb-6 rounded-xl border border-border p-4"><h2 className="text-sm font-medium">Silk Gateway</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Modelo padrão previsto · default. URL e chave protegidas no servidor. Acesso público não liberado pelo dono; nenhuma chamada consome essa chave. Use suas conexões ou a conta iniciante enquanto isso.</p></section>
       <Header title="Modelos" desc="Busque os modelos da sua API e clique nos que quer usar. As chaves ficam só neste navegador." />
       {models.length > 0 && <div className="mb-6 divide-y divide-border overflow-hidden rounded-xl border border-border">
         {models.map((m) => (
@@ -162,7 +177,7 @@ function ConnectorsTab({ connectors, setConnectors }: { connectors: Connectors; 
       setVpn("Não encontrei o daemon neste computador. Ele faz parte do pacote desktop do SpikerCode.");
     } finally { window.clearTimeout(timeout); setCheckingVpn(false); }
   }
-  return <><Header title="Conectores" desc="Todos funcionam na hora, sem criar conta. A IA busca vídeos, músicas e imagens sozinha quando você pede." /><div className="space-y-3">
+  return <><Header title="Conectores" desc="Buscas públicas podem funcionar sem conta. Disponibilidade e resultados dependem de cada serviço; chaves próprias são opcionais." /><div className="space-y-3">
     {CONNECTOR_INFO.map((item) => {
       const config = connectors[item.id];
       return <section key={item.id} className="rounded-xl border border-border bg-panel-2/30 p-4">
@@ -206,3 +221,21 @@ function ProfileTab({ profile, setProfile }: { profile: Profile; setProfile: (p:
   return <><Header title="Perfil" desc="Como você aparece no chat e como o agente fala com você" /><div className="space-y-6"><ImagePicker label="Ícone da IA" value={profile.aiImage} onChange={(v) => setProfile({ ...profile, aiImage: v })} preview={<AiAvatar src={profile.aiImage} size={56} />} /><ImagePicker label="Seu ícone" value={profile.userImage} onChange={(v) => setProfile({ ...profile, userImage: v })} preview={<UserAvatar src={profile.userImage} name={profile.userName} size={56} />} /><div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2"><Field label="Seu nome" value={profile.userName} onChange={(e) => setProfile({ ...profile, userName: e.target.value })} /><Field label="Como a IA te chama" value={profile.aiCallsUser} onChange={(e) => setProfile({ ...profile, aiCallsUser: e.target.value })} /></div><label className="block border-t border-border pt-6 text-xs text-muted-foreground">Instruções para a IA<textarea rows={7} value={profile.instructions ?? ""} onChange={(e) => setProfile({ ...profile, instructions: e.target.value })} placeholder="Responda em português, use gírias, fale palavrão, explique pouco…" className="mt-1.5 w-full resize-y rounded-lg border border-border bg-deep px-3 py-2 text-sm leading-6 text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20" /><span className="mt-1.5 block text-subtle">Todas têm prioridade sobre o tom padrão e são enviadas em toda conversa.</span></label></div></>;
 }
 
+
+function MemorySettings({ memories, setMemories, onBrain }: { memories: MemoryEntry[]; setMemories: (value: MemoryEntry[]) => void; onBrain: () => void }) {
+  const [query, setQuery] = useState("");
+  const [text, setText] = useState("");
+  const visible = memories.filter((m) => m.text.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  return <><Header title="Memória" desc="Regras e informações guardadas neste navegador, usadas nas próximas mensagens." /><button className={btnCls} onClick={onBrain}><Brain size={16} />Abrir cérebro 3D</button><label className="mt-5 block text-xs text-muted-foreground">Buscar memórias<input value={query} onChange={(e) => setQuery(e.target.value)} className={inputCls} /></label><form className="mt-4" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; setMemories([...memories, { id: crypto.randomUUID(), text: text.trim(), created: Date.now() }]); setText(""); }}><label className="block text-xs text-muted-foreground">Nova memória<textarea value={text} onChange={(e) => setText(e.target.value)} className={`${inputCls} h-24 py-2`} /></label><button disabled={!text.trim()} className={`${btnCls} mt-2`}><Plus size={14} />Guardar memória</button></form><div className="mt-5 space-y-2">{visible.map((m) => <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-lg border border-border p-3"><p className="whitespace-pre-wrap break-words text-sm">{m.text}</p><button aria-label={`Apagar memória ${m.text}`} className={btnCls} onClick={() => setMemories(memories.filter((item) => item.id !== m.id))}><Trash2 size={14} /></button></div>)}{!visible.length && <p className="text-xs text-subtle">Nenhuma memória encontrada.</p>}</div></>;
+}
+
+function BackupSettings(p: { chats: Chat[]; setChats: (value: Chat[]) => void; memories: MemoryEntry[]; setMemories: (value: MemoryEntry[]) => void; profile: Profile; setProfile: (value: Profile) => void; preferences: Preferences; setPreferences: (value: Preferences) => void }) {
+  const [status, setStatus] = useState("");
+  const [pending, setPending] = useState<ReturnType<typeof parseBackup> | null>(null);
+  function download() {
+    const blob = new Blob([createBackup(p)], { type: "application/json" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "sikkcode-backup.json"; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus("Backup preparado sem chaves de modelos ou conectores.");
+  }
+  return <><Header title="Dados e backup" desc="Exporte suas conversas, memórias, perfil e preferências. Chaves e conexões não entram no arquivo." /><p className="mb-5 text-xs leading-5 text-subtle">Os dados atuais ficam neste navegador, não são sincronizados entre dispositivos. O arquivo pode conter conversas privadas e imagens anexadas.</p><div className="flex flex-wrap gap-3"><button className={btnCls} onClick={download}><Archive size={14} />Exportar backup</button><label className={`${btnCls} cursor-pointer`}><Upload size={14} />Importar backup<input aria-label="Importar backup" type="file" accept="application/json,.json" className="sr-only" onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; setPending(null); try { if (file.size > 10 * 1024 * 1024) throw new Error("O backup deve ter no máximo 10 MB."); setPending(parseBackup(await file.text())); setStatus(""); } catch (error) { setStatus(error instanceof Error ? error.message : "Não consegui ler o backup."); } }} /></label></div>{pending && <section className="mt-5 rounded-xl border border-border p-4"><p className="text-sm">Restaurar {pending.chats.length} conversas e {pending.memories.length} memórias?</p><p className="mt-2 text-xs leading-5 text-muted-foreground">Substitui conversas, memórias, perfil e preferências atuais. Não altera suas conexões nem chaves.</p><div className="mt-4 flex gap-2"><button className={primaryCls} onClick={() => { p.setChats(pending.chats); p.setMemories(pending.memories); p.setProfile(pending.profile); p.setPreferences(pending.preferences); setPending(null); setStatus("Backup restaurado."); }}>Confirmar restauração</button><button className={btnCls} onClick={() => setPending(null)}>Cancelar</button></div></section>}{status && <p role="status" className="mt-4 text-sm text-muted-foreground">{status}</p>}</>;
+}
