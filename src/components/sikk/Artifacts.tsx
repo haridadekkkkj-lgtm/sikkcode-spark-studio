@@ -46,7 +46,7 @@ export function Artifacts({ items, active, setActive, onClose }: { items: CodeBl
         ))}
       </div>
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <div role="tablist" aria-label="Modo de visualização" className="flex rounded-lg border border-border bg-deep p-0.5">
+        <div role="tablist" aria-label="Modo de visualização" className="flex rounded-md border border-border bg-deep p-0.5">
           <Button variant="ghost" role="tab" aria-selected={view === "code"} onClick={() => setView("code")} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs ${view === "code" ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}><Code2 size={14} strokeWidth={1.5} />Código</Button>
           <Button variant="ghost" role="tab" aria-selected={view === "preview"} disabled={!previewable} onClick={() => setView("preview")} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs disabled:opacity-40 ${view === "preview" ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}><Eye size={14} strokeWidth={1.5} />Preview</Button>
         </div>

@@ -30,9 +30,9 @@ export const Route = createFileRoute("/")({
   component: App,
 });
 
-const menuCls = "min-w-56 rounded-xl border-border bg-panel p-1 text-foreground";
-const chipCls = "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground";
-const iconBtn = "grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground";
+const menuCls = "min-w-56 rounded-md border-border bg-panel p-1 text-foreground";
+const chipCls = "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground";
+const iconBtn = "grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground";
 
 function App() {
   const [models, setModels] = useStored<Model[]>("sk.models", []);
@@ -212,17 +212,17 @@ function App() {
 
   const prompt = (
     <div className="w-full max-w-3xl" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void attach(Array.from(e.dataTransfer.files)); } }}>
-      <div className="rounded-2xl border border-border bg-panel transition-colors focus-within:border-white/15">
+      <div className="composer rounded-md border border-border bg-panel transition-colors focus-within:border-primary/40">
         {(files.length > 0 || imgs.length > 0) && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
             {imgs.map((im, i) => (
-              <div key={i} className="relative h-14 w-14 overflow-hidden rounded-lg border border-border">
+              <div key={i} className="relative h-14 w-14 overflow-hidden rounded-md border border-border">
                 <img src={im.url} alt={im.name} className="h-full w-full object-cover" />
                 <button aria-label="Remover imagem" onClick={() => setImgs(imgs.filter((_, j) => j !== i))} className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-md bg-deep/80 text-foreground"><X size={12} strokeWidth={1.5} /></button>
               </div>
             ))}
             {files.map((a, i) => (
-              <span key={i} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-panel-2 pl-2.5 pr-1 font-mono text-xs text-muted-foreground">
+              <span key={i} className="inline-flex h-8 items-center gap-2 rounded-md border border-border bg-panel-2 pl-2.5 pr-1 font-mono text-xs text-muted-foreground">
                 <Code2 size={14} strokeWidth={1.5} />{a.name}
                 <button aria-label={`Remover ${a.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))} className="grid h-6 w-6 place-items-center rounded hover:text-foreground"><X size={12} strokeWidth={1.5} /></button>
               </span>
@@ -238,13 +238,13 @@ function App() {
           }}
           placeholder={narrow ? "Pergunte qualquer coisa" : "Pergunte qualquer coisa, cole código ou digite / para comandos"}
           className="block max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-sm leading-6 text-foreground outline-hidden placeholder:text-subtle" />
-        <div className="flex flex-wrap items-center justify-between gap-2 p-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-2">
           <div className="flex min-w-0 items-center gap-0.5">
             <DropdownMenu>
               <DropdownMenuTrigger className={chipCls} disabled={real || busy}>{real ? "Na Real" : mode}<ChevronDown size={14} strokeWidth={1.5} /></DropdownMenuTrigger>
               <DropdownMenuContent align="start" className={menuCls}>
                 {MODES.map((m) => (
-                  <DropdownMenuItem key={m.id} onSelect={() => setMode(m.id)} className="flex items-start gap-2 rounded-lg px-2 py-2">
+                  <DropdownMenuItem key={m.id} onSelect={() => setMode(m.id)} className="flex items-start gap-2 rounded-md px-2 py-2">
                     <span className="mt-0.5 w-4">{mode === m.id && <Check size={14} strokeWidth={1.5} />}</span>
                     <span><span className="block text-sm">{m.id}</span><span className="block text-xs text-muted-foreground">{m.hint}</span></span>
                   </DropdownMenuItem>
@@ -257,24 +257,24 @@ function App() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className={menuCls}>
                 {availableModels.map((m) => (
-                  <DropdownMenuItem key={m.id} onSelect={() => setSel(m.id)} className="flex items-center gap-2 rounded-lg px-2 py-2">
+                  <DropdownMenuItem key={m.id} onSelect={() => setSel(m.id)} className="flex items-center gap-2 rounded-md px-2 py-2">
                     <span className="w-4">{current?.id === m.id && <Check size={14} strokeWidth={1.5} />}</span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm">{m.name}</span><span className="block truncate font-mono text-xs text-muted-foreground">{m.model}</span></span>
                   </DropdownMenuItem>
                 ))}
                 {models.length > 0 && <DropdownMenuSeparator className="bg-border" />}
-                <DropdownMenuItem onSelect={() => openSettings("models")} className="gap-2 rounded-lg px-2 py-2 text-sm"><KeyRound size={16} strokeWidth={1.5} />Adicionar modelo</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openSettings("market")} className="gap-2 rounded-lg px-2 py-2 text-sm"><Boxes size={16} strokeWidth={1.5} />Marketplace</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSettings("models")} className="gap-2 rounded-md px-2 py-2 text-sm"><KeyRound size={16} strokeWidth={1.5} />Adicionar modelo</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSettings("market")} className="gap-2 rounded-md px-2 py-2 text-sm"><Boxes size={16} strokeWidth={1.5} />Marketplace</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <AutoJbControl value={autoJb} onChange={setAutoJb} />
           </div>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <Button variant="ghost" size="icon" aria-label="Anexar arquivo" title="Anexar arquivo" className={iconBtn} disabled={attaching > 0} onClick={() => fileRef.current?.click()}><Paperclip size={16} strokeWidth={1.5} /></Button>
             <Button variant="ghost" size="icon" aria-label="Adicionar imagem" title="Adicionar imagem" className={iconBtn} disabled={attaching > 0} onClick={() => imgRef.current?.click()}><ImagePlus size={16} strokeWidth={1.5} /></Button>
             {busy
-              ? <button aria-label="Parar" onClick={() => abort.current?.abort()} className="ml-1 grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Square size={12} strokeWidth={1.5} fill="currentColor" /></button>
-              : <Button size="icon" aria-label="Enviar" onClick={send} disabled={attaching > 0 || (!input.trim() && !files.length && !imgs.length)} className="ml-1 grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-30"><ArrowUp size={16} strokeWidth={1.5} /></Button>}
+              ? <button aria-label="Parar" onClick={() => abort.current?.abort()} className="ml-1 grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground"><Square size={12} strokeWidth={1.5} fill="currentColor" /></button>
+              : <Button size="icon" aria-label="Enviar" onClick={send} disabled={attaching > 0 || (!input.trim() && !files.length && !imgs.length)} className="ml-1 grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-30"><ArrowUp size={16} strokeWidth={1.5} /></Button>}
             <input ref={fileRef} aria-label="Arquivo para anexar" type="file" multiple className="sr-only" onChange={(e) => {
               const incoming = Array.from(e.target.files ?? []); e.target.value = ""; void attach(incoming);
             }} />
@@ -295,25 +295,25 @@ function App() {
   );
 
   const sidebar = (
-    <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-panel transition-transform duration-200 md:static md:translate-x-0 ${side ? "translate-x-0" : "-translate-x-full"}`}>
-      <div className="flex h-12 items-center justify-between px-4">
+    <aside className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-border bg-panel transition-transform duration-200 md:static md:translate-x-0 ${side ? "translate-x-0" : "-translate-x-full"}`}>
+      <div className="flex h-12 items-center justify-between border-b border-border px-4">
         <span className="text-sm font-medium tracking-tight text-foreground">SikkCode <span className="font-mono text-xs text-subtle">v1</span></span>
         <button aria-label="Fechar menu" onClick={() => setSide(false)} className={`${iconBtn} md:hidden`}><X size={16} strokeWidth={1.5} /></button>
       </div>
-      <div className="px-3">
-        <button onClick={() => newChat()} disabled={busy} className="flex h-9 w-full items-center justify-between rounded-lg border border-border bg-panel-2 px-3 text-sm text-foreground transition-colors hover:bg-white/5">
+      <div className="px-3 pt-3">
+        <button onClick={() => newChat()} disabled={busy} className="flex h-9 w-full items-center justify-between rounded-md border border-border bg-panel-2 px-3 text-sm text-foreground transition-colors hover:bg-white/5">
           <span className="flex items-center gap-2"><Plus size={16} strokeWidth={1.5} />Nova conversa</span><span className="flex gap-0.5"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
         </button>
       </div>
-      <nav aria-label="Áreas do SikkCode" className="mt-4 space-y-1 px-3">
-        <button aria-pressed={!real} disabled={busy} onClick={() => newChat("dev")} className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-sm transition-colors ${!real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><Code2 size={16} strokeWidth={1.5} />Desenvolvimento</button>
-        <button aria-pressed={real} disabled={busy} onClick={() => newChat("real")} className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-sm transition-colors ${real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><MessageSquare size={16} strokeWidth={1.5} />Na Real</button>
+      <nav aria-label="Áreas do SikkCode" className="mt-4 space-y-1 border-b border-border px-3 pb-4">
+        <button aria-pressed={!real} disabled={busy} onClick={() => newChat("dev")} className={`workspace-nav flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm transition-colors ${!real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><Code2 size={16} strokeWidth={1.5} />Desenvolvimento</button>
+        <button aria-pressed={real} disabled={busy} onClick={() => newChat("real")} className={`workspace-nav flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm transition-colors ${real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><MessageSquare size={16} strokeWidth={1.5} />Na Real</button>
       </nav>
       <div className="mt-4 px-5 pb-2 text-xs text-subtle">{real ? "Conversas · Na Real" : "Conversas"}</div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
         {visibleChats.length === 0 && <p className="px-2 text-xs text-subtle">Nenhuma conversa ainda</p>}
         {visibleChats.map((c) => (
-          <div key={c.id} className={`group flex h-8 items-center rounded-lg pr-1 transition-colors ${c.id === chatId ? "bg-panel-2 shadow-[inset_0_0_0_1px_var(--border)]" : "hover:bg-white/5"}`}>
+          <div key={c.id} className={`group flex h-8 items-center rounded-md pr-1 transition-colors ${c.id === chatId ? "bg-panel-2" : "hover:bg-white/5"}`}>
             <button disabled={busy} onClick={() => { taRef.current?.blur(); setChatId(c.id); setSide(false); setArt((a) => ({ ...a, open: false })); }} className={`flex min-w-0 flex-1 items-center gap-2 px-2 text-left text-sm ${c.id === chatId ? "text-foreground" : "text-muted-foreground"}`}>
               <MessageSquare size={16} strokeWidth={1.5} className="shrink-0" /><span className="truncate">{c.title}</span>
             </button>
@@ -322,21 +322,22 @@ function App() {
         ))}
       </nav>
       <div className="border-t border-border p-3">
-        <div className="mb-1 flex gap-1">
-          <button onClick={() => { setSide(false); setBrain(true); }} className="flex h-8 flex-1 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Brain size={14} strokeWidth={1.5} />Memória</button>
-          <button onClick={() => openSettings("connectors")} className="flex h-8 flex-1 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Plug size={14} strokeWidth={1.5} />Conectores</button>
+        <div className="mb-2 grid gap-1">
+          <button onClick={() => { setSide(false); setBrain(true); }} className="flex h-9 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Brain size={14} strokeWidth={1.5} />Memória</button>
+          <button onClick={() => openSettings("connectors")} className="flex h-9 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Plug size={14} strokeWidth={1.5} />Conectores</button>
         </div>
-        <div className="flex h-11 items-center gap-2.5 rounded-lg px-2">
+        <button onClick={() => openSettings("models")} className="mb-3 flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground"><SettingsIcon size={16} strokeWidth={1.5} />Configurações</button>
+        <div className="flex h-11 items-center gap-2.5 border-t border-border px-2 pt-2">
           <UserAvatar src={profile.userImage} name={profile.userName} />
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">{profile.userName}</span>
-          <button aria-label="Configurações" title="Configurações" onClick={() => openSettings("models")} className={iconBtn}><SettingsIcon size={16} strokeWidth={1.5} /></button>
+          <button aria-label="Abrir perfil" title="Abrir perfil" onClick={() => openSettings("profile")} className={iconBtn}><SettingsIcon size={16} strokeWidth={1.5} /></button>
         </div>
       </div>
     </aside>
   );
 
   return (
-    <div className="flex h-dvh bg-deep text-foreground">
+    <div className="sikk-workspace flex h-dvh overflow-hidden bg-deep text-foreground">
       <Splash />
       {sidebar}
       {side && <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={() => setSide(false)} />}
@@ -344,27 +345,28 @@ function App() {
         <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="flex min-w-0 items-center gap-2">
             <button aria-label="Abrir menu" onClick={() => setSide(true)} className={`${iconBtn} md:hidden`}><PanelLeft size={16} strokeWidth={1.5} /></button>
-            <span className="truncate text-sm text-muted-foreground">{chat?.title ?? (real ? "Na Real" : "Nova conversa")}</span>
+            <span className="hidden text-xs text-subtle sm:inline">SikkCode /</span><span className="flex h-12 min-w-0 items-center gap-2 border-b-2 border-primary px-2 text-xs text-foreground"><MessageSquare size={14} strokeWidth={1.5} /><span className="truncate">{chat?.title ?? (real ? "Na Real" : "Nova conversa")}</span></span>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1">
+            <button aria-label="Abrir configurações" title="Configurações" onClick={() => openSettings("models")} className={iconBtn}><SettingsIcon size={16} strokeWidth={1.5} /></button>
             {artifacts.length > 0 && <button aria-label="Mostrar artefatos" title="Código e preview" onClick={() => setArt((a) => ({ ...a, open: !a.open }))} className={iconBtn}><PanelRight size={16} strokeWidth={1.5} /></button>}
           </div>
         </header>
         <div className="flex min-h-0 flex-1">
           {!started ? (
             <main className="flex flex-1 flex-col items-center justify-center px-4 pb-12 fade-in">
-              <div className="mb-8 text-center">
-                <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{real ? "Na Real" : <>SikkCode <span className="text-subtle">v1</span></>}</h1>
-                <p className="mt-3 text-sm text-muted-foreground">{real ? "Menos enrolação. Uma resposta que dá para usar." : "Agente de desenvolvimento que roda com os seus modelos"}</p>
+              <div className="mb-6 w-full max-w-3xl text-left">
+                <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">{real ? "Na Real" : <>SikkCode <span className="text-subtle">v1</span></>}</h1>
+                <p className="mt-3 text-sm text-muted-foreground">{real ? "Menos enrolação. Uma resposta que dá para usar." : "Descreva o que quer criar. Converse, gere código e acompanhe o preview."}</p>
               </div>
               {real && <div className="mb-6 grid w-full max-w-3xl gap-2 sm:grid-cols-3">
-                {[["Sair da procrastinação", "Como parar de procrastinar e começar hoje?"], ["Aprender programação", "Como aprender programação sem colecionar cursos?"], ["Tirar uma ideia do papel", "Como tirar minha ideia de app do papel sem complicar tudo?"]] .map(([label, question]) => <button key={label} onClick={() => { setInput(question ?? ""); taRef.current?.focus(); }} className="rounded-lg border border-border bg-panel px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:text-foreground">{label}</button>)}
+                {[["Sair da procrastinação", "Como parar de procrastinar e começar hoje?"], ["Aprender programação", "Como aprender programação sem colecionar cursos?"], ["Tirar uma ideia do papel", "Como tirar minha ideia de app do papel sem complicar tudo?"]] .map(([label, question]) => <button key={label} onClick={() => { setInput(question ?? ""); taRef.current?.focus(); }} className="rounded-md border border-border bg-panel px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:text-foreground">{label}</button>)}
               </div>}
               {prompt}
               {real && <p className="mt-3 max-w-xl text-center text-xs leading-5 text-subtle">Humor original, analogias simples e passos práticos. Sem vínculo com o canal Bem fácil, na real.</p>}
               {models.length === 0 && (
-                <button onClick={() => openSettings("market")} className="mt-6 inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
-                  <Boxes size={14} strokeWidth={1.5} />Conta iniciante pronta: 8 modelos sem chave
+                <button onClick={() => openSettings("market")} className="mt-6 inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+                  <Boxes size={14} strokeWidth={1.5} />Silk Gateway · modelo padrão
                 </button>
               )}
             </main>
@@ -377,7 +379,7 @@ function App() {
                       {m.role === "user" ? <UserAvatar src={profile.userImage} name={profile.userName} /> : <AiAvatar src={profile.aiImage} />}
                       <div className="min-w-0 flex-1 pt-0.5">
                         <div className="mb-1 text-xs text-subtle">{m.role === "user" ? profile.userName : real ? "Na Real" : "SikkCode"}</div>
-                        {m.images && <div className="mb-2 flex flex-wrap gap-2">{m.images.map((im, j) => <img key={j} src={im.url} alt={im.name} className="max-h-72 max-w-full rounded-lg border border-border object-contain" />)}</div>}
+                        {m.images && <div className="mb-2 flex flex-wrap gap-2">{m.images.map((im, j) => <img key={j} src={im.url} alt={im.name} className="max-h-72 max-w-full rounded-md border border-border object-contain" />)}</div>}
                         {m.role === "assistant" && m.images?.map((im, j) => <Button key={j} variant="ghost" size="sm" asChild><a href={im.url} download={im.name} target="_blank" rel="noopener noreferrer"><Download />Baixar imagem</a></Button>)}
                         {m.media?.length ? <MediaCards items={m.media} /> : null}
                         {busy && i === msgs.length - 1 && m.role === "assistant" ? <Activity active={step} site={kind === "site"} image={kind === "image"} /> : null}

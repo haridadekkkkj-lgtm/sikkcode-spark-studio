@@ -7,7 +7,7 @@ export function Activity({ active, site, image }: { active: number; site: boolea
       ? ["Entendendo o pedido", "Buscando referências e imagens", "Criando o design", "Escrevendo os arquivos", "Conferindo o conjunto"]
       : ["Entendendo o pedido", "Consultando o que for necessário", "Escrevendo a resposta"];
   return (
-    <div aria-label="Etapas do trabalho" className="mb-4 w-full max-w-md rounded-xl border border-border bg-panel px-4 py-3">
+    <div aria-label="Etapas do trabalho" className="mb-4 w-full max-w-md rounded-md border border-border bg-panel px-4 py-3">
       <div className="mb-2 text-xs font-medium text-foreground">Trabalhando agora</div>
       <ol className="space-y-1.5">
         {steps.map((step, index) => {

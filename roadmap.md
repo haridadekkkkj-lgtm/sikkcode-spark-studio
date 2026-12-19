@@ -27,5 +27,12 @@
 - [x] Ativar Silk Gateway como padrão único e remover catálogo Spiker, preservando conexões próprias.
 - [ ] Proteção persistente de consumo: requer infraestrutura e definição de teto; acesso público autorizado sem promessa de teto.
 - [x] Organizar configurações em grupos pesquisáveis com instruções, ferramentas, memória, atalhos e backup sem chaves de conexões.
-- [x] Testar regras e configurações no computador/celular, incluindo exportação/restauração; 34 testes e build OK. Resposta Silk não exercitada porque está bloqueado.
+- [x] Testar regras e configurações no computador/celular, incluindo exportação/restauração; 34 testes e build OK. Silk liberado; teste real atual retorna indisponibilidade do provedor.
 - [ ] Terminal local, Git, agentes autônomos, equipes, MCP e agendamentos: aguardam definição e infraestrutura de execução; não simulados como funções disponíveis.
+
+# Visual Forge e correção Silk
+
+- [x] Unificar chat, navegação, configurações, memória e artefatos com painéis compactos e abas claras, mantendo unslop.
+- [x] Corrigir envio do modelo padrão, validar segredos e distinguir indisponibilidade do provedor.
+- [x] Conferir desktop/celular, código/preview e conversa sem zoom; 37 testes passaram e build OK.
+- [ ] Resposta bem-sucedida do Silk: aguarda o provedor voltar a servir o modelo principal; retornou 502 também no teste direto.

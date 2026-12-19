@@ -256,7 +256,14 @@ export async function streamChat(model: Model, messages: unknown[], onText: (t: 
     body: JSON.stringify({ model: model.model, stream: true, messages }),
   });
   if (!r.ok || !r.body) {
-    const detail = (await r.text()).slice(0, 240);
+    const rawDetail = await r.text();
+    const detail = rawDetail.slice(0, 240);
+    if (starter) {
+      try {
+        const parsed = JSON.parse(rawDetail) as { error?: { message?: string } };
+        if (parsed.error?.message) throw new Error(parsed.error.message);
+      } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+    }
     const hasImages = JSON.stringify(messages).includes("image_url");
     if (hasImages && [400, 404, 422].includes(r.status)) throw new Error(`O provedor respondeu ${r.status}. Este modelo pode aceitar apenas texto; escolha um modelo com visão para analisar imagens. ${detail}`);
     throw new Error(`O provedor respondeu ${r.status}. ${detail}`);
