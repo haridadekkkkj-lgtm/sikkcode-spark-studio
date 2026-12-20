@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { readAttachment } from "@/lib/attachments";
 import { generateImage } from "@/lib/images";
 import { AutoJbControl } from "@/components/sikk/AutoJbControl";
+import { WorkspaceEditor } from "@/components/sikk/WorkspaceEditor";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -61,6 +62,7 @@ function App() {
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<"chat" | "site" | "image">("chat");
   const [art, setArt] = useState({ open: true, i: 0 });
+  const [editor, setEditor] = useState(true);
   const abort = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -82,9 +84,10 @@ function App() {
     root.style.setProperty("--primary-foreground", contrastForeground(preferences.primary));
     root.style.setProperty("--secondary", hexToOklch(preferences.secondary));
     root.style.setProperty("--secondary-foreground", contrastForeground(preferences.secondary));
+    root.style.setProperty("--panel-2", hexToOklch(preferences.secondary));
   }, [preferences.primary, preferences.secondary]);
   // O painel de artefatos cobre a tela inteira abaixo de lg; no celular ele começa fechado.
-  useEffect(() => { if (window.innerWidth < 1024) setArt((a) => ({ ...a, open: false })); }, []);
+  useEffect(() => { if (window.innerWidth < 1024) { setArt((a) => ({ ...a, open: false })); setEditor(false); } }, []);
   useEffect(() => {
     const onResize = () => setNarrow(window.innerWidth < 640);
     onResize();
@@ -236,7 +239,7 @@ function App() {
             const pasted = Array.from(e.clipboardData.files);
             if (pasted.length) { e.preventDefault(); void attach(pasted); }
           }}
-          placeholder={narrow ? "Pergunte qualquer coisa" : "Pergunte qualquer coisa, cole código ou digite / para comandos"}
+          placeholder={narrow ? "O que vamos fazer?" : "O que vamos fazer? Descreva seu pedido ou cole código"}
           className="block max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-sm leading-6 text-foreground outline-hidden placeholder:text-subtle" />
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-2">
           <div className="flex min-w-0 items-center gap-0.5">
@@ -295,7 +298,7 @@ function App() {
   );
 
   const sidebar = (
-    <aside className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-border bg-panel transition-transform duration-200 md:static md:translate-x-0 ${side ? "translate-x-0" : "-translate-x-full"}`}>
+    <aside className={`fixed inset-y-0 left-0 z-40 flex w-52 shrink-0 flex-col border-r border-border bg-panel transition-transform duration-200 md:static md:translate-x-0 ${side ? "translate-x-0" : "-translate-x-full"}`}>
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
         <span className="text-sm font-medium tracking-tight text-foreground">SikkCode <span className="font-mono text-xs text-subtle">v1</span></span>
         <button aria-label="Fechar menu" onClick={() => setSide(false)} className={`${iconBtn} md:hidden`}><X size={16} strokeWidth={1.5} /></button>
@@ -305,11 +308,13 @@ function App() {
           <span className="flex items-center gap-2"><Plus size={16} strokeWidth={1.5} />Nova conversa</span><span className="flex gap-0.5"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
         </button>
       </div>
-      <nav aria-label="Áreas do SikkCode" className="mt-4 space-y-1 border-b border-border px-3 pb-4">
-        <button aria-pressed={!real} disabled={busy} onClick={() => newChat("dev")} className={`workspace-nav flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm transition-colors ${!real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><Code2 size={16} strokeWidth={1.5} />Desenvolvimento</button>
+      <div className="mt-5 px-4 text-[10px] font-medium uppercase tracking-[0.16em] text-subtle">Workspace</div>
+      <nav aria-label="Áreas do SikkCode" className="mt-2 space-y-1 border-b border-border px-2 pb-3">
+        <button aria-pressed={!real} disabled={busy} onClick={() => newChat("dev")} className={`workspace-nav flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm transition-colors ${!real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-accent"}`}><Code2 size={16} strokeWidth={1.5} />Workspace</button>
         <button aria-pressed={real} disabled={busy} onClick={() => newChat("real")} className={`workspace-nav flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm transition-colors ${real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><MessageSquare size={16} strokeWidth={1.5} />Na Real</button>
+        <button onClick={() => { setSide(false); setBrain(true); }} className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent"><Brain size={16} strokeWidth={1.5} />Memória</button>
       </nav>
-      <div className="mt-4 px-5 pb-2 text-xs text-subtle">{real ? "Conversas · Na Real" : "Conversas"}</div>
+      <div className="mt-4 px-4 pb-2 text-[10px] font-medium uppercase tracking-[0.16em] text-subtle">{real ? "Conversas · Na Real" : "Projetos e conversas"}</div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
         {visibleChats.length === 0 && <p className="px-2 text-xs text-subtle">Nenhuma conversa ainda</p>}
         {visibleChats.map((c) => (
@@ -323,7 +328,7 @@ function App() {
       </nav>
       <div className="border-t border-border p-3">
         <div className="mb-2 grid gap-1">
-          <button onClick={() => { setSide(false); setBrain(true); }} className="flex h-9 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Brain size={14} strokeWidth={1.5} />Memória</button>
+          <div className="px-2 pb-2 text-[10px] font-medium uppercase tracking-[0.16em] text-subtle">Conexões</div>
           <button onClick={() => openSettings("connectors")} className="flex h-9 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"><Plug size={14} strokeWidth={1.5} />Conectores</button>
         </div>
         <button onClick={() => openSettings("models")} className="mb-3 flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground"><SettingsIcon size={16} strokeWidth={1.5} />Configurações</button>
@@ -337,11 +342,12 @@ function App() {
   );
 
   return (
-    <div className="sikk-workspace flex h-dvh overflow-hidden bg-deep text-foreground">
+    <div data-density={preferences.density ?? "compact"} className="sikk-workspace flex h-dvh overflow-hidden bg-deep text-foreground">
       <Splash />
       {sidebar}
-      {side && <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={() => setSide(false)} />}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {side && <div className="fixed inset-0 z-30 bg-background/80 md:hidden" onClick={() => setSide(false)} />}
+      {!real && editor && <WorkspaceEditor items={artifacts} active={art.i} onPick={(i) => setArt((old) => ({ ...old, i }))} onClose={() => setEditor(false)} preferences={preferences} />}
+      <div className={`flex min-w-0 flex-1 flex-col ${!real && editor ? "lg:w-[360px] lg:max-w-[400px] lg:shrink-0 lg:border-l lg:border-border" : ""}`}>
         <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="flex min-w-0 items-center gap-2">
             <button aria-label="Abrir menu" onClick={() => setSide(true)} className={`${iconBtn} md:hidden`}><PanelLeft size={16} strokeWidth={1.5} /></button>
@@ -349,14 +355,15 @@ function App() {
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <button aria-label="Abrir configurações" title="Configurações" onClick={() => openSettings("models")} className={iconBtn}><SettingsIcon size={16} strokeWidth={1.5} /></button>
+            {!real && <button aria-label="Abrir editor" title="Editor de arquivos" onClick={() => setEditor(!editor)} className={iconBtn}><Code2 size={16} strokeWidth={1.5} /></button>}
             {artifacts.length > 0 && <button aria-label="Mostrar artefatos" title="Código e preview" onClick={() => setArt((a) => ({ ...a, open: !a.open }))} className={iconBtn}><PanelRight size={16} strokeWidth={1.5} /></button>}
           </div>
         </header>
         <div className="flex min-h-0 flex-1">
           {!started ? (
-            <main className="flex flex-1 flex-col items-center justify-center px-4 pb-12 fade-in">
+            <main className={`flex flex-1 flex-col items-center px-4 pb-4 ${!real && editor ? "justify-end" : "justify-center"}`}>
               <div className="mb-6 w-full max-w-3xl text-left">
-                <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">{real ? "Na Real" : <>SikkCode <span className="text-subtle">v1</span></>}</h1>
+                <h1 className="text-lg font-medium tracking-tight">{real ? "Na Real" : "Assistente"}</h1>
                 <p className="mt-3 text-sm text-muted-foreground">{real ? "Menos enrolação. Uma resposta que dá para usar." : "Descreva o que quer criar. Converse, gere código e acompanhe o preview."}</p>
               </div>
               {real && <div className="mb-6 grid w-full max-w-3xl gap-2 sm:grid-cols-3">
@@ -383,7 +390,7 @@ function App() {
                         {m.role === "assistant" && m.images?.map((im, j) => <Button key={j} variant="ghost" size="sm" asChild><a href={im.url} download={im.name} target="_blank" rel="noopener noreferrer"><Download />Baixar imagem</a></Button>)}
                         {m.media?.length ? <MediaCards items={m.media} /> : null}
                         {busy && i === msgs.length - 1 && m.role === "assistant" ? <Activity active={step} site={kind === "site"} image={kind === "image"} /> : null}
-                        {m.content || m.reasoning ? <Rich text={m.content} reasoning={m.reasoning} onOpen={(code) => setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) })} onAnswer={(_q, answer) => { setInput((old) => (old.trim() ? `${old}\n${answer}` : answer)); taRef.current?.focus(); }} />
+                        {m.content || m.reasoning ? <Rich text={m.content} reasoning={m.reasoning} onOpen={(code) => { setEditor(false); setArt({ open: true, i: Math.max(0, artifacts.findIndex((a) => a.code === code)) }); }} onAnswer={(_q, answer) => { setInput((old) => (old.trim() ? `${old}\n${answer}` : answer)); taRef.current?.focus(); }} />
                           : !m.images?.length && !m.media?.length && <span className="font-mono text-xs text-subtle">{phase || "gerando resposta…"}</span>}
                       </div>
                     </div>
@@ -394,7 +401,7 @@ function App() {
               <div className="flex justify-center px-4 pb-4">{prompt}</div>
             </div>
           )}
-          {art.open && artifacts.length > 0 && <Artifacts items={artifacts} active={art.i} setActive={(i) => setArt({ open: true, i })} onClose={() => setArt((a) => ({ ...a, open: false }))} />}
+          {art.open && artifacts.length > 0 && !editor && <Artifacts items={artifacts} active={art.i} setActive={(i) => setArt({ open: true, i })} onClose={() => setArt((a) => ({ ...a, open: false }))} />}
         </div>
       </div>
       <MemoryBrain open={brain} onOpenChange={setBrain} memories={memories} setMemories={setMemories} connectors={connectors} />

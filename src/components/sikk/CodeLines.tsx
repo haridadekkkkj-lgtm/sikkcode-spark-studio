@@ -1,0 +1,4 @@
+export function CodeLines({ code, numbers = true }: { code: string; numbers?: boolean }) {
+  return <pre className="forge-code min-w-max py-4 font-mono"><code>{code.split("\n").map((line, index) => <span key={index} className="flex min-h-5"><span aria-hidden="true" className={`w-12 shrink-0 select-none pr-4 text-right text-subtle ${numbers ? "" : "hidden"}`}>{index + 1}</span><span className="px-4">{line.split(/(\/\/.*$|"[^"\n]*"|'[^'\n]*'|\b(?:export|import|from|const|let|function|return|interface|type|if|else|async|await|default|new|true|false|null)\b|\b\d+(?:\.\d+)?\b)/g).map((part, i) => <span key={i} className={part.startsWith("//") ? "text-syntax-comment" : /^["']/.test(part) ? "text-syntax-string" : /^\d/.test(part) ? "text-syntax-number" : /^(export|import|from|const|let|function|return|interface|type|if|else|async|await|default|new|true|false|null)$/.test(part) ? "text-syntax-keyword" : "text-foreground"}>{part}</span>)}</span></span>)}</code></pre>;
+}
+

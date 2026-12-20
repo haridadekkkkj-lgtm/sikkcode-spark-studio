@@ -6,21 +6,37 @@ import { type ConnectorId, type Connectors } from "@/lib/connectors";
 import { createBackup, parseBackup } from "@/lib/backup";
 import { AiAvatar, UserAvatar } from "./Avatar";
 
-export type Tab = "models" | "market" | "connectors" | "appearance" | "profile" | "behavior" | "tools" | "memory" | "shortcuts" | "backup" | "security";
+export type Tab = "models" | "market" | "connectors" | "appearance" | "profile" | "behavior" | "tools" | "memory" | "shortcuts" | "backup" | "security" | "routing" | "agents" | "usage" | "economy" | "commands" | "hooks" | "github" | "servers" | "phone" | "editor" | "version" | "notifications" | "environment";
 const TABS = [
   { id: "models" as const, label: "Modelos", icon: KeyRound, group: "IA e modelos" },
-  { id: "market" as const, label: "Marketplace", icon: Boxes, group: "IA e modelos" },
-  { id: "connectors" as const, label: "Conectores", icon: Plug, group: "Conexões" },
+  { id: "market" as const, label: "Provedores", icon: Boxes, group: "IA e modelos" },
+  { id: "connectors" as const, label: "Canais e conectores", icon: Plug, group: "Conexões" },
   { id: "appearance" as const, label: "Aparência", icon: Palette, group: "Interface" },
-  { id: "profile" as const, label: "Perfil", icon: UserRound, group: "Conta e dados" },
-  { id: "behavior" as const, label: "Instruções", icon: SlidersHorizontal, group: "Agente" },
+  { id: "profile" as const, label: "Conta", icon: UserRound, group: "Conta e sistema" },
+  { id: "behavior" as const, label: "Comportamento", icon: SlidersHorizontal, group: "Agente" },
   { id: "tools" as const, label: "Ferramentas", icon: Shield, group: "Agente" },
   { id: "memory" as const, label: "Memória", icon: Brain, group: "Agente" },
   { id: "shortcuts" as const, label: "Atalhos", icon: Keyboard, group: "Interface" },
-  { id: "security" as const, label: "Segurança", icon: Shield, group: "Conta e dados" },
-  { id: "backup" as const, label: "Dados e backup", icon: Archive, group: "Conta e dados" },
+  { id: "security" as const, label: "Segurança", icon: Shield, group: "Conta e sistema" },
+  { id: "backup" as const, label: "Dados e backup", icon: Archive, group: "Conta e sistema" },
 ];
-const GROUPS = ["IA e modelos", "Agente", "Conexões", "Interface", "Conta e dados"];
+const EXTRA_TABS = [
+  { id: "routing" as const, label: "Roteamento", icon: Network, group: "IA e modelos" },
+  { id: "agents" as const, label: "Agentes", icon: Brain, group: "IA e modelos" },
+  { id: "usage" as const, label: "Análises", icon: SlidersHorizontal, group: "IA e modelos" },
+  { id: "economy" as const, label: "Economia", icon: SlidersHorizontal, group: "IA e modelos" },
+  { id: "commands" as const, label: "Comandos", icon: Keyboard, group: "Agente" },
+  { id: "hooks" as const, label: "Hooks", icon: Plug, group: "Agente" },
+  { id: "github" as const, label: "GitHub", icon: Network, group: "Conexões" },
+  { id: "servers" as const, label: "Servidores", icon: Network, group: "Conexões" },
+  { id: "phone" as const, label: "Celular", icon: Globe2, group: "Conexões" },
+  { id: "editor" as const, label: "Editor e terminal", icon: Pencil, group: "Interface" },
+  { id: "version" as const, label: "Versão e atualização", icon: Archive, group: "Conta e sistema" },
+  { id: "notifications" as const, label: "Notificações", icon: Globe2, group: "Conta e sistema" },
+  { id: "environment" as const, label: "Ambiente", icon: Network, group: "Conta e sistema" },
+];
+const ALL_TABS = [...TABS, ...EXTRA_TABS];
+const GROUPS = ["IA e modelos", "Agente", "Conexões", "Interface", "Conta e sistema"];
 type Draft = { baseUrl: string; apiKey: string };
 
 const inputCls = "mt-1.5 h-9 w-full rounded-md border border-border bg-deep px-3 text-sm text-foreground outline-hidden transition-colors placeholder:text-subtle focus:border-white/20";
@@ -41,13 +57,13 @@ export function Settings(p: {
 }) {
   const [draft, setDraft] = useState<Draft>({ baseUrl: "", apiKey: "" });
   const [query, setQuery] = useState("");
-  const tabs = TABS.filter((t) => `${t.label} ${t.group}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const tabs = ALL_TABS.filter((t) => `${t.label} ${t.group}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   return (
     <Dialog open={p.open} onOpenChange={p.onOpenChange}>
-      <DialogContent className="sikk-settings flex h-[min(800px,94dvh)] w-[calc(100vw-24px)] max-w-5xl gap-0 overflow-hidden rounded-md border-border bg-panel p-0 sm:rounded-md">
+      <DialogContent className="sikk-settings flex h-[min(960px,94dvh)] w-[calc(100vw-24px)] max-w-5xl gap-0 overflow-hidden rounded-md border-border bg-panel p-0 sm:rounded-md">
         <nav className="hidden w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-3 sm:flex">
           <DialogTitle className="px-2 pb-3 pt-1 text-sm font-medium">Configurações</DialogTitle>
-          <DialogDescription className="sr-only">Modelos, conectores, aparência e perfil</DialogDescription>
+          <DialogDescription className="sr-only">IA e modelos, Agente, Conexões, Interface, Conta e sistema</DialogDescription>
           <input aria-label="Buscar configurações" placeholder="Buscar configurações" value={query} onChange={(e) => setQuery(e.target.value)} className={`${inputCls} mb-3`} />
           {GROUPS.map((group) => <div key={group}>{tabs.some((t) => t.group === group) && <div className="mb-1 mt-3 px-2 text-xs text-subtle">{group}</div>}{tabs.filter((t) => t.group === group).map((t) => <button key={t.id} aria-pressed={p.tab === t.id} onClick={() => p.setTab(t.id)} className={`flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm ${p.tab === t.id ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:text-foreground"}`}><t.icon size={16} strokeWidth={1.5} />{t.label}</button>)}</div>)}
           {!tabs.length && <p className="px-2 text-xs text-subtle">Nenhuma configuração encontrada.</p>}
@@ -55,10 +71,11 @@ export function Settings(p: {
         <div className="flex min-w-0 flex-1 flex-col">
           <DialogTitle className="sr-only">Configurações do SikkCode</DialogTitle>
           <div className="border-b border-border p-2 pr-12 sm:hidden"><input aria-label="Buscar configurações" placeholder="Buscar configurações" value={query} onChange={(e) => setQuery(e.target.value)} className={inputCls} /><div className="mt-2 flex gap-1 overflow-x-auto">
-            {tabs.map((t) => <button key={t.id} onClick={() => p.setTab(t.id)} className={`h-8 shrink-0 rounded-md px-3 text-xs ${p.tab === t.id ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}>{t.label}</button>)}
+            {tabs.map((t) => <button key={t.id} onClick={() => p.setTab(t.id)} aria-pressed={p.tab === t.id} className={`h-8 shrink-0 rounded-md px-3 text-xs ${p.tab === t.id ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}>{t.label}</button>)}
           </div></div>
-          <div className="hidden h-12 shrink-0 items-center border-b border-border px-6 pr-12 text-sm font-medium sm:flex">{TABS.find((item) => item.id === p.tab)?.label}</div>
+          <div className="hidden h-12 shrink-0 items-center border-b border-border px-6 pr-12 text-sm font-medium sm:flex">{ALL_TABS.find((item) => item.id === p.tab)?.label}</div>
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+            {EXTRA_TABS.some((item) => item.id === p.tab) && <SystemTab tab={p.tab} preferences={p.preferences} setPreferences={p.setPreferences} models={p.models} chats={p.chats} setTab={p.setTab} />}
             {p.tab === "models" && <ModelsTab {...p} draft={draft} setDraft={setDraft} />}
             {p.tab === "market" && <MarketTab setDraft={setDraft} setTab={p.setTab} onStarter={() => { p.onPick("silk-default"); p.setTab("models"); }} />}
             {p.tab === "connectors" && <ConnectorsTab connectors={p.connectors} setConnectors={p.setConnectors} />}
@@ -79,6 +96,26 @@ export function Settings(p: {
 
 function Header({ title, desc }: { title: string; desc: string }) {
   return <div className="mb-6"><h2 className="text-base font-medium text-foreground">{title}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{desc}</p></div>;
+}
+
+function SystemTab({ tab, preferences, setPreferences, models, chats, setTab }: { tab: Tab; preferences: Preferences; setPreferences: (value: Preferences) => void; models: Model[]; chats: Chat[]; setTab: (tab: Tab) => void }) {
+  if (tab === "editor") return <><Header title="Editor e terminal" desc="Preferências aplicadas aos arquivos gerados no workspace." /><div className="space-y-4"><label className="block text-xs text-muted-foreground">Tamanho da fonte do código<select aria-label="Tamanho da fonte do código" value={preferences.codeFontSize ?? 12} onChange={(e) => setPreferences({ ...preferences, codeFontSize: Number(e.target.value) })} className={inputCls}>{[10, 12, 14, 16, 18, 20].map((size) => <option key={size} value={size}>{size} px</option>)}</select></label><Toggle label="Números de linha" description="Mostrar a numeração ao lado do código." checked={preferences.lineNumbers ?? true} onChange={(lineNumbers) => setPreferences({ ...preferences, lineNumbers })} /><details className="border-t border-border pt-4"><summary className="cursor-pointer text-sm">Avançado</summary><p className="mt-3 text-xs leading-6 text-muted-foreground">Fonte Geist Mono. Realce de sintaxe e abas de arquivos ativos. Preview isolado com React, TypeScript, Tailwind e Lucide.</p></details><section className="border-t border-border pt-4"><h3 className="text-sm font-medium">Terminal em servidor próprio</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">Ainda não conectado. Você escolheu executar em servidor próprio, mas ainda não tem um servidor. Nenhum comando é executado ou simulado.</p></section></div></>;
+  if (tab === "routing") return <><Header title="Roteamento" desc="O modelo é sempre escolhido por você, sem troca automática." /><p className="text-sm leading-6 text-muted-foreground">Silk Gateway é o único padrão de fábrica. Use o seletor da conversa para escolher uma conexão própria. O modelo de imagem é definido separadamente em Modelos.</p><button className={`${btnCls} mt-4`} onClick={() => setTab("models")}>Abrir modelos</button></>;
+  if (tab === "agents") return <><Header title="Agentes" desc="Áreas e modos disponíveis no SikkCode." /><dl className="divide-y divide-border">{[["Workspace", "Criação de sites e apps com código e preview."], ["Plan", "Planejamento e perguntas, sem gerar código."], ["Imagem", "Geração com o modelo de imagem escolhido por você."], ["Na Real", "Conversas separadas com tom direto e humor original."]].map(([name, desc]) => <div key={name} className="py-3"><dt className="text-sm font-medium">{name}</dt><dd className="mt-1 text-xs leading-5 text-muted-foreground">{desc}</dd></div>)}</dl><p className="mt-4 text-xs leading-5 text-subtle">Equipes e agentes autônomos dependem do servidor de execução ainda não provisionado.</p></>;
+  if (tab === "usage") return <><Header title="Análises" desc="Dados desta instalação, sem estimativas de gastos inventadas." /><dl className="divide-y divide-border">{[["Conversas", chats.length], ["Mensagens", chats.reduce((count, chat) => count + chat.msgs.length, 0)], ["Modelos disponíveis", models.length]].map(([label, value]) => <div key={label} className="flex justify-between py-4 text-sm"><dt>{label}</dt><dd className="font-mono">{value}</dd></div>)}</dl><p className="mt-4 text-xs leading-6 text-subtle">O app não registra tokens nem custos de cada provedor. Confira o consumo no serviço que fornece o modelo.</p></>;
+  if (tab === "economy") return <><Header title="Economia" desc="Controle as consultas extras sem trocar seu modelo." /><div className="space-y-4"><Toggle label="Pesquisar na web" description="Desative para evitar pesquisas extras quando não precisar de referências atuais." checked={preferences.webSearch} onChange={(webSearch) => setPreferences({ ...preferences, webSearch })} /><p className="text-sm leading-6 text-muted-foreground">Não há teto de gastos configurado. O consumo do Silk usa a chave do dono; a execução em servidor próprio ainda não está disponível.</p><details className="border-t border-border pt-4"><summary className="cursor-pointer text-sm">Avançado</summary><p className="mt-3 text-xs leading-5 text-subtle">O histórico da conversa e as memórias são enviados ao modelo escolhido. Não há roteamento para um modelo mais barato.</p></details></div></>;
+  if (tab === "commands") return <><Header title="Comandos" desc="Ações disponíveis na interface." /><p className="text-sm leading-6 text-muted-foreground">Nova conversa, enviar, parar geração, abrir editor, visualizar e baixar arquivo. Use o seletor Build / Plan / Imagem / Custom para mudar o modo.</p><p className="mt-4 text-xs leading-5 text-subtle">Comandos com /, menções com @ e comandos de shell ainda não estão implementados.</p><button className={`${btnCls} mt-4`} onClick={() => setTab("shortcuts")}>Ver atalhos</button></>;
+  const info: Partial<Record<Tab, [string, string, string]>> = {
+    hooks: ["Hooks", "Automação ainda não conectada", "Hooks e agendamentos precisam do servidor de execução. Você ainda não tem esse servidor; não há rotinas rodando em segundo plano."],
+    github: ["GitHub", "Versionamento remoto ainda não conectado", "O app não clona, faz commit ou envia arquivos ao GitHub. A execução Git depende do seu futuro servidor e de uma conexão autorizada."],
+    servers: ["Servidores", "Servidor próprio escolhido", "Você ainda não tem um servidor disponível. Terminal, Git, equipes e agentes executáveis ficam pendentes até existir um ambiente de execução conectado com segurança."],
+    phone: ["Celular", "Acesso pelo navegador", "O workspace se adapta ao celular. Abra o menu para acessar conversas e configurações; o botão Editor alterna para os arquivos sem espremer os painéis. Não há pareamento com um servidor ou acesso remoto ao dispositivo."],
+    version: ["Versão e atualização", "SikkCode v1", "Esta é uma aplicação web. Uma nova versão fica disponível quando o responsável publica as alterações. Não há instalador desktop nem atualizador local."],
+    notifications: ["Notificações", "Avisos na conversa", "Progresso, falhas de envio e leitura de anexos aparecem no app. Notificações fora do navegador, e-mails e alertas de execução remota ainda não estão disponíveis."],
+    environment: ["Ambiente", "Web · React · TypeScript · Tailwind", "Arquivos e preview são processados no navegador. Silk usa uma conexão privada no servidor do app. Seu servidor de execução ainda não existe; o SikkCode não inspeciona programas instalados no dispositivo."],
+  };
+  const item = info[tab];
+  return item ? <><Header title={item[0]} desc={item[1]} /><p className="text-sm leading-7 text-muted-foreground">{item[2]}</p></> : null;
 }
 
 function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, setPreferences }: {
@@ -148,7 +185,7 @@ function ModelsTab({ models, setModels, onPick, draft, setDraft, preferences, se
 }
 
 function MarketTab({ setDraft, setTab, onStarter }: { setDraft: (draft: Draft) => void; setTab: (tab: Tab) => void; onStarter: () => void }) {
-  return <><Header title="Marketplace" desc="Use o Silk Gateway ou adicione um provedor com a sua própria chave." /><div className="divide-y divide-border overflow-hidden rounded-md border border-border">
+  return <><Header title="Provedores" desc="Use o Silk Gateway ou adicione um provedor com a sua própria chave." /><div className="divide-y divide-border overflow-hidden rounded-md border border-border">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-panel-2/40 px-4 py-4"><div className="min-w-0"><div className="text-sm font-medium text-foreground">Silk Gateway</div><div className="mt-1 text-xs leading-5 text-muted-foreground">Modelo padrão do app, sem colar chave ou criar conta.</div></div><button className={primaryCls} onClick={onStarter}>Usar agora</button></div>
     {PROVIDERS.map((provider) => <div key={provider.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3"><div className="min-w-0"><div className="text-sm text-foreground">{provider.name}</div><div className="mt-0.5 truncate font-mono text-xs text-subtle">{provider.baseUrl.replace(/^https:\/\//, "")}</div></div><button className={btnCls} onClick={() => { setDraft({ baseUrl: provider.baseUrl, apiKey: "" }); setTab("models"); }}>Configurar<ArrowRight size={14} strokeWidth={1.5} /></button></div>)}
   </div></>;
@@ -202,11 +239,12 @@ function Toggle({ label, description, checked, onChange }: { label: string; desc
 }
 
 function AppearanceTab({ preferences, setPreferences }: { preferences: Preferences; setPreferences: (value: Preferences) => void }) {
-  return <><Header title="Aparência e comportamento" desc="Personalize as cores e como o agente pesquisa e conversa com você." /><div className="space-y-5">
+  return <><Header title="Aparência" desc="Cores da referência Forge. Suas alterações aparecem em todo o workspace." /><div className="space-y-5">
     <div className="grid gap-4 sm:grid-cols-2">
       {([["primary", "Cor primária"], ["secondary", "Cor secundária"]] as const).map(([id, label]) => <label key={id} className="rounded-md border border-border p-4 text-sm text-foreground"><span className="block">{label}</span><span className="mt-3 flex items-center gap-3"><input aria-label={label} type="color" value={preferences[id]} onChange={(e) => setPreferences({ ...preferences, [id]: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-border bg-panel p-1" /><span className="font-mono text-xs uppercase text-muted-foreground">{preferences[id]}</span></span></label>)}
     </div>
     <label className="block text-xs text-muted-foreground">Idioma das respostas<select value={preferences.language} onChange={(e) => setPreferences({ ...preferences, language: e.target.value })} className={inputCls}><option>Português (Brasil)</option><option>English</option><option>Español</option><option>Français</option></select></label>
+    <label className="block text-xs text-muted-foreground">Densidade do workspace<select aria-label="Densidade do workspace" value={preferences.density ?? "compact"} onChange={(e) => setPreferences({ ...preferences, density: e.target.value === "comfortable" ? "comfortable" : "compact" })} className={inputCls}><option value="compact">Compacta</option><option value="comfortable">Confortável</option></select></label>
     <Toggle label="Pesquisar na web" description="Lê links enviados e pesquisa quando o pedido precisa de informações atuais." checked={preferences.webSearch} onChange={(checked) => setPreferences({ ...preferences, webSearch: checked })} />
     <Toggle label="Perguntas interativas" description="Permite que o agente apresente opções clicáveis antes de uma escolha importante." checked={preferences.questions} onChange={(checked) => setPreferences({ ...preferences, questions: checked })} />
     <button className={btnCls} onClick={() => setPreferences({ ...preferences, primary: DEFAULT_PREFERENCES.primary, secondary: DEFAULT_PREFERENCES.secondary })}>Restaurar cores</button>

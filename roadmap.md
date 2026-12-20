@@ -36,3 +36,10 @@
 - [x] Corrigir envio do modelo padrão, validar segredos e distinguir indisponibilidade do provedor.
 - [x] Conferir desktop/celular, código/preview e conversa sem zoom; 37 testes passaram e build OK.
 - [ ] Resposta bem-sucedida do Silk: aguarda o provedor voltar a servir o modelo principal; retornou 502 também no teste direto.
+
+# Referência Forge fornecida pelo usuário
+
+- [ ] Aplicar cores e disposição da referência: navegação, explorador, editor e assistente.
+- [ ] Revisar os cinco grupos das configurações e manter só controles com efeito real.
+- [ ] Conferir arquivos/preview, aparência, desktop e celular; testes e salvamento.
+- [ ] Execução real de terminal, Git e agentes: servidor próprio escolhido, mas o usuário ainda não tem servidor; aguarda provisionamento e conexão segura.
