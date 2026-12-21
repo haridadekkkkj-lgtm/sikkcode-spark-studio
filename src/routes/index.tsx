@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Boxes, Brain, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plug, Plus, Settings as SettingsIcon, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, Boxes, Brain, Check, ChevronDown, Code2, Download, ImagePlus, KeyRound, MessageSquare, PanelLeft, PanelRight, Paperclip, Plug, Plus, Settings as SettingsIcon, Square, Terminal as TerminalIcon, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DEFAULT_AUTO_JB, DEFAULT_PREFERENCES, DEFAULT_PROFILE, MODES, buildSystemPrompt, chatsInSpace, contrastForeground, extractUrls, hexToOklch, isSiteRequest, latestArtifacts, parseBlocks, readWebsite, siteContext, streamChat, useStored, wantsWebSearch, type AutoJb, type Chat, type CodeBlock, type Img, type MediaResult, type MemoryEntry, type Model, type Msg, type Preferences, type Profile } from "@/lib/sikk";
 import { STARTER_MODELS } from "@/lib/starter";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { readAttachment } from "@/lib/attachments";
 import { generateImage } from "@/lib/images";
 import { AutoJbControl } from "@/components/sikk/AutoJbControl";
+import { editWorkspaceFile } from "@/lib/terminal";
 import { WorkspaceEditor } from "@/components/sikk/WorkspaceEditor";
 
 export const Route = createFileRoute("/")({
@@ -63,6 +64,7 @@ function App() {
   const [kind, setKind] = useState<"chat" | "site" | "image">("chat");
   const [art, setArt] = useState({ open: true, i: 0 });
   const [editor, setEditor] = useState(true);
+  const [terminal, setTerminal] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -114,6 +116,15 @@ function App() {
     if (busy) return;
     setSpace(target); setChatId(""); setInput(""); setFiles([]); setImgs([]); setAttachmentError(""); setSide(false); setArt((a) => ({ ...a, open: false }));
     if (window.innerWidth >= 768) taRef.current?.focus(); else taRef.current?.blur();
+  }
+  function saveFile(file: string, code: string) {
+    if (busy) throw new Error("Aguarde a resposta terminar antes de editar.");
+    const id = chatId || crypto.randomUUID();
+    const base: Chat = chat ?? { id, space: "dev", title: "Meu projeto", updated: Date.now(), msgs: [] };
+    const next = editWorkspaceFile(base, file, code);
+    setChatId(id); setChats(old => [next, ...old.filter(c => c.id !== id)]);
+    const index = artifacts.findIndex(item => item.file === file);
+    setArt(old => ({ ...old, i: index < 0 ? artifacts.length : index }));
   }
   const openSettings = (tab: Tab) => { setSide(false); setSettings({ open: true, tab }); };
 
@@ -312,6 +323,7 @@ function App() {
       <nav aria-label="Áreas do SikkCode" className="mt-2 space-y-1 border-b border-border px-2 pb-3">
         <button aria-pressed={!real} disabled={busy} onClick={() => newChat("dev")} className={`workspace-nav flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm transition-colors ${!real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-accent"}`}><Code2 size={16} strokeWidth={1.5} />Workspace</button>
         <button aria-pressed={real} disabled={busy} onClick={() => newChat("real")} className={`workspace-nav flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm transition-colors ${real ? "bg-panel-2 text-foreground" : "text-muted-foreground hover:bg-white/5"}`}><MessageSquare size={16} strokeWidth={1.5} />Na Real</button>
+        <button onClick={() => { setSpace("dev"); setSide(false); setEditor(true); setTerminal(true); }} className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent"><TerminalIcon size={16} />Terminal</button>
         <button onClick={() => { setSide(false); setBrain(true); }} className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent"><Brain size={16} strokeWidth={1.5} />Memória</button>
       </nav>
       <div className="mt-4 px-4 pb-2 text-[10px] font-medium uppercase tracking-[0.16em] text-subtle">{real ? "Conversas · Na Real" : "Projetos e conversas"}</div>
@@ -346,7 +358,7 @@ function App() {
       <Splash />
       {sidebar}
       {side && <div className="fixed inset-0 z-30 bg-background/80 md:hidden" onClick={() => setSide(false)} />}
-      {!real && editor && <WorkspaceEditor items={artifacts} active={art.i} onPick={(i) => setArt((old) => ({ ...old, i }))} onClose={() => setEditor(false)} preferences={preferences} />}
+      {!real && editor && <WorkspaceEditor items={artifacts} active={art.i} onPick={(i) => setArt((old) => ({ ...old, i }))} onClose={() => setEditor(false)} preferences={preferences} terminal={terminal} setTerminal={setTerminal} onSave={saveFile} />}
       <div className={`flex min-w-0 flex-1 flex-col ${!real && editor ? "lg:w-[360px] lg:max-w-[400px] lg:shrink-0 lg:border-l lg:border-border" : ""}`}>
         <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
           <div className="flex min-w-0 items-center gap-2">

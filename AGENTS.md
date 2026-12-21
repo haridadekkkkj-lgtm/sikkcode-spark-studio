@@ -36,3 +36,5 @@ use the editor.
 - Browser-only image generation calls the explicitly selected BYOK model through /images/generations; never substitute a model or send provider keys to app servers.
 - Generated HTML/React previews use src/lib/preview.ts with current file versions, Babel transpilation, explicit browser dependencies and sandboxed frames, including new-tab previews, to protect local credentials.
 - Blocks fenced `sikk-questions` are interactive UI rendered by Rich, never artifact files: keep them out of latestArtifacts so the artifacts panel only lists real code.
+
+- The browser terminal executes JavaScript only in an opaque-origin iframe-owned Worker with network-denying CSP, bounded output and a hard timeout; never execute user code in the app origin or present it as a shell. Workspace edits append file versions to the existing conversation so previews use the latest contents.

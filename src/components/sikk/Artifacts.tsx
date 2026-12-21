@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Code2, Download, ExternalLink, Eye, FileCode2, Monitor, RotateCw, Smartphone, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Code2, Download, ExternalLink, Eye, FileCode2, Monitor, Pencil, RotateCw, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildPreviewDocument, canPreview, type CodeBlock } from "@/lib/sikk";
 import { CopyButton } from "./Rich";
@@ -7,11 +7,15 @@ import { CodeLines } from "./CodeLines";
 
 const iconBtn = "grid h-8 w-8 place-items-center rounded-md p-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
-export function Artifacts({ items, active, setActive, onClose, embedded = false, lineNumbers = true }: { items: CodeBlock[]; active: number; setActive: (i: number) => void; onClose: () => void; embedded?: boolean; lineNumbers?: boolean }) {
+export function Artifacts({ items, active, setActive, onClose, embedded = false, lineNumbers = true, onSave }: { items: CodeBlock[]; active: number; setActive: (i: number) => void; onClose: () => void; embedded?: boolean; lineNumbers?: boolean; onSave?: (file: string, code: string) => void }) {
   const [view, setView] = useState<"code" | "preview">(embedded ? "code" : "preview");
   const [version, setVersion] = useState(0);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const cur = items[Math.min(active, items.length - 1)] ?? items[0];
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => { setDraft(cur?.code ?? ""); setEditing(false); setError(""); }, [cur?.file, cur?.code]);
   const previewable = items.some(canPreview);
   const doc = useMemo(() => buildPreviewDocument(items, active), [items, active]);
   if (!cur) return null;
@@ -53,14 +57,14 @@ export function Artifacts({ items, active, setActive, onClose, embedded = false,
           <Button variant="ghost" role="tab" aria-selected={view === "preview"} disabled={!previewable} onClick={() => setView("preview")} className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs disabled:opacity-40 ${view === "preview" ? "bg-panel-2 text-foreground" : "text-muted-foreground"}`}><Eye size={14} strokeWidth={1.5} />Preview</Button>
         </div>
         <div className="flex items-center gap-1">
-          {view === "code" ? <><CopyButton text={cur.code} /><Button variant="ghost" size="icon" aria-label="Baixar arquivo" title="Baixar arquivo" onClick={download} className={iconBtn}><Download /></Button></> : <>
+          {view === "code" ? <>{onSave && <button aria-label="Editar arquivo" onClick={() => setEditing(!editing)} className={iconBtn}><Pencil size={14} /></button>}<CopyButton text={cur.code} /><Button variant="ghost" size="icon" aria-label="Baixar arquivo" title="Baixar arquivo" onClick={download} className={iconBtn}><Download /></Button></> : <>
             <Button variant="ghost" size="icon" aria-label="Alternar tamanho do preview" title={device === "desktop" ? "Tela de celular" : "Tela de computador"} onClick={() => setDevice((d) => d === "desktop" ? "mobile" : "desktop")} className={iconBtn}>{device === "desktop" ? <Smartphone /> : <Monitor />}</Button>
             <Button variant="ghost" size="icon" aria-label="Atualizar preview" title="Atualizar preview" onClick={() => setVersion((v) => v + 1)} className={iconBtn}><RotateCw size={15} strokeWidth={1.5} /></Button>
             <Button variant="ghost" size="icon" aria-label="Abrir preview em nova guia" title="Abrir em nova guia" onClick={openPreview} className={iconBtn}><ExternalLink size={15} strokeWidth={1.5} /></Button>
           </>}
         </div>
       </div>
-      {view === "code" || !previewable ? (
+      {editing && onSave ? <form className="flex min-h-0 flex-1 flex-col gap-3 p-3" onSubmit={e => { e.preventDefault(); try { onSave(cur.file, draft); setEditing(false); setError(""); } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível salvar."); } }}><textarea aria-label="Editar conteúdo do arquivo" value={draft} onChange={e => setDraft(e.target.value)} spellCheck={false} className="min-h-0 flex-1 resize-none border border-border bg-deep p-3 font-mono text-sm" />{error && <p role="alert" className="text-sm">{error}</p>}<div className="flex gap-2"><button type="submit" className="h-9 bg-primary px-4 text-sm text-primary-foreground">Salvar arquivo</button><button type="button" onClick={() => setEditing(false)} className="h-9 border border-border px-4 text-sm">Cancelar edição</button></div></form> : view === "code" || !previewable ? (
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="border-b border-border px-4 py-2 font-mono text-xs text-subtle">{cur.code.split("\n").length} linhas · {cur.lang}</div>
           <CodeLines code={cur.code} numbers={lineNumbers} />
