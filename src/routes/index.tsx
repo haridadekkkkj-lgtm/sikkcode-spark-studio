@@ -87,7 +87,8 @@ function App() {
     root.style.setProperty("--secondary", hexToOklch(preferences.secondary));
     root.style.setProperty("--secondary-foreground", contrastForeground(preferences.secondary));
     root.style.setProperty("--panel-2", hexToOklch(preferences.secondary));
-  }, [preferences.primary, preferences.secondary]);
+    root.style.setProperty("--radius", `${preferences.borderRadius ?? 6}px`);
+  }, [preferences.primary, preferences.secondary, preferences.borderRadius]);
   // O painel de artefatos cobre a tela inteira abaixo de lg; no celular ele começa fechado.
   useEffect(() => { if (window.innerWidth < 1024) { setArt((a) => ({ ...a, open: false })); setEditor(false); } }, []);
   useEffect(() => {

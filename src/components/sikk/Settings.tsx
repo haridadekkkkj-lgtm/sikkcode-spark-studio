@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Archive, Brain, Shield, SlidersHorizontal, Keyboard, Boxes, Check, Globe2, Image, KeyRound, LoaderCircle, Music2, Network, Palette, Pencil, Play, Plus, Plug, Search, Trash2, Upload, UserRound, Video } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DEFAULT_PREFERENCES, PROVIDERS, fileToDataUrl, listModels, type Chat, type MemoryEntry, type Model, type Preferences, type Profile } from "@/lib/sikk";
@@ -238,11 +238,31 @@ function Toggle({ label, description, checked, onChange }: { label: string; desc
   return <div className="flex items-start justify-between gap-4 rounded-md border border-border p-4"><span><span className="block text-sm text-foreground">{label}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span></span><StatusButton label={label} active={checked} onClick={() => onChange(!checked)} /></div>;
 }
 
+function ColorControl({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const [hex, setHex] = useState(value);
+  useEffect(() => setHex(value), [value]);
+  const valid = /^#[0-9a-f]{6}$/i.test(hex);
+  return <section className="min-w-0 rounded-md border border-border p-4">
+    <h3 className="text-sm text-foreground">{label}</h3>
+    <div className="mt-3 flex items-center gap-3">
+      <input aria-label={label} type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-12 w-16 shrink-0 cursor-pointer rounded-md border border-border bg-panel p-1" />
+      <label className="min-w-0 flex-1 text-xs text-muted-foreground">Hexadecimal<input aria-label={`${label} hexadecimal`} value={hex} maxLength={7} spellCheck={false} aria-invalid={!valid} onChange={(e) => { const next = e.target.value; setHex(next); if (/^#[0-9a-f]{6}$/i.test(next)) onChange(next.toLowerCase()); }} className={`${inputCls} font-mono`} placeholder="#f97316" /></label>
+    </div>
+    {!valid && <p className="mt-2 text-xs text-muted-foreground">Use # e seis caracteres, de 0 a 9 ou A a F.</p>}
+  </section>;
+}
+
 function AppearanceTab({ preferences, setPreferences }: { preferences: Preferences; setPreferences: (value: Preferences) => void }) {
   return <><Header title="Aparência" desc="Cores da referência Forge. Suas alterações aparecem em todo o workspace." /><div className="space-y-5">
     <div className="grid gap-4 sm:grid-cols-2">
-      {([["primary", "Cor primária"], ["secondary", "Cor secundária"]] as const).map(([id, label]) => <label key={id} className="rounded-md border border-border p-4 text-sm text-foreground"><span className="block">{label}</span><span className="mt-3 flex items-center gap-3"><input aria-label={label} type="color" value={preferences[id]} onChange={(e) => setPreferences({ ...preferences, [id]: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-border bg-panel p-1" /><span className="font-mono text-xs uppercase text-muted-foreground">{preferences[id]}</span></span></label>)}
+      {([["primary", "Cor primária"], ["secondary", "Cor secundária"]] as const).map(([id, label]) => <ColorControl key={id} label={label} value={preferences[id]} onChange={(value) => setPreferences({ ...preferences, [id]: value })} />)}
     </div>
+    <section className="rounded-md border border-border p-4">
+      <label htmlFor="appearance-radius" className="flex items-center justify-between gap-4 text-sm text-foreground">Arredondamento das bordas<span className="font-mono text-xs text-muted-foreground">{preferences.borderRadius ?? 6} px</span></label>
+      <input id="appearance-radius" aria-label="Arredondamento das bordas" type="range" min={0} max={24} step={1} value={preferences.borderRadius ?? 6} onChange={(e) => setPreferences({ ...preferences, borderRadius: Number(e.target.value) })} className="mt-4 w-full accent-primary" />
+      <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>Retas</span><span>Arredondadas</span></div>
+      <button className={`${btnCls} mt-4`} onClick={() => setPreferences({ ...preferences, borderRadius: DEFAULT_PREFERENCES.borderRadius ?? 6 })}>Restaurar arredondamento</button>
+    </section>
     <label className="block text-xs text-muted-foreground">Idioma das respostas<select value={preferences.language} onChange={(e) => setPreferences({ ...preferences, language: e.target.value })} className={inputCls}><option>Português (Brasil)</option><option>English</option><option>Español</option><option>Français</option></select></label>
     <label className="block text-xs text-muted-foreground">Densidade do workspace<select aria-label="Densidade do workspace" value={preferences.density ?? "compact"} onChange={(e) => setPreferences({ ...preferences, density: e.target.value === "comfortable" ? "comfortable" : "compact" })} className={inputCls}><option value="compact">Compacta</option><option value="comfortable">Confortável</option></select></label>
     <Toggle label="Pesquisar na web" description="Lê links enviados e pesquisa quando o pedido precisa de informações atuais." checked={preferences.webSearch} onChange={(checked) => setPreferences({ ...preferences, webSearch: checked })} />

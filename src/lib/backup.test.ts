@@ -9,4 +9,10 @@ describe("backup local", () => {
     expect(backup).not.toContain("private-test-key"); expect(backup).not.toContain("connector-test-key");
   });
   it("rejeita arquivos inválidos sem restaurar parcialmente", () => { expect(() => parseBackup('{"version":2}')).toThrow(); });
+  it("preserva o arredondamento escolhido e aceita backups anteriores", () => {
+    const rounded = { ...data, preferences: { ...data.preferences, borderRadius: 18 } };
+    expect(parseBackup(createBackup(rounded)).preferences.borderRadius).toBe(18);
+    const { borderRadius, ...legacy } = data.preferences;
+    expect(parseBackup(createBackup({ ...data, preferences: legacy })).preferences.borderRadius).toBeUndefined();
+  });
 });

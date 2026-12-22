@@ -7,7 +7,7 @@ const schema = z.object({
   chats: z.array(z.object({ id: z.string(), title: z.string(), updated: z.number(), msgs: z.array(message), space: z.enum(["dev", "real"]).optional() })),
   memories: z.array(z.object({ id: z.string(), text: z.string(), created: z.number() })),
   profile: z.object({ aiImage: z.string(), userImage: z.string(), userName: z.string(), aiCallsUser: z.string(), instructions: z.string().optional() }),
-  preferences: z.object({ primary: z.string(), secondary: z.string(), language: z.string(), webSearch: z.boolean(), questions: z.boolean(), imageModelId: z.string(), density: z.enum(["compact", "comfortable"]).optional(), codeFontSize: z.number().min(10).max(20).optional(), lineNumbers: z.boolean().optional() }),
+  preferences: z.object({ primary: z.string(), secondary: z.string(), language: z.string(), webSearch: z.boolean(), questions: z.boolean(), imageModelId: z.string(), density: z.enum(["compact", "comfortable"]).optional(), codeFontSize: z.number().min(10).max(20).optional(), lineNumbers: z.boolean().optional(), borderRadius: z.number().min(0).max(24).optional() }),
 });
 export type BackupData = { chats: Chat[]; memories: MemoryEntry[]; profile: Profile; preferences: Preferences };
 export function createBackup(data: BackupData) {

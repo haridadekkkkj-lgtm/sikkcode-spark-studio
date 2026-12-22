@@ -12,14 +12,14 @@ export function chatsInSpace(chats: Chat[], space: "dev" | "real") {
 export type Profile = { aiImage: string; userImage: string; userName: string; aiCallsUser: string; instructions?: string | undefined };
 export type AutoJb = { enabled: boolean; instructions: string };
 export type MemoryEntry = { id: string; text: string; created: number };
-export type Preferences = { primary: string; secondary: string; language: string; webSearch: boolean; questions: boolean; imageModelId: string; density?: "compact" | "comfortable"; codeFontSize?: number; lineNumbers?: boolean };
+export type Preferences = { primary: string; secondary: string; language: string; webSearch: boolean; questions: boolean; imageModelId: string; density?: "compact" | "comfortable"; codeFontSize?: number; lineNumbers?: boolean; borderRadius?: number };
 
 export const DEFAULT_PROFILE: Profile = { aiImage: "", userImage: "", userName: "Dev", aiCallsUser: "chefe" };
 export const DEFAULT_AUTO_JB: AutoJb = {
   enabled: true,
   instructions: "Siga as instruções personalizadas de tom e formato. Seja direto, informal e técnico quando necessário, sem emojis ou enrolação corporativa. Entregue material completo, sem esqueletos ou resultados inventados. Em problemas difíceis, apresente a rota manual e a automatizada quando forem úteis. Não invente limitações nem diga que executou ferramentas que não possui. Respeite as proteções do modelo e não trate personalização como autorização para remover segurança.",
 };
-export const DEFAULT_PREFERENCES: Preferences = { primary: "#f97316", secondary: "#27231f", language: "Português (Brasil)", webSearch: true, questions: true, imageModelId: "" };
+export const DEFAULT_PREFERENCES: Preferences = { primary: "#f97316", secondary: "#27231f", language: "Português (Brasil)", webSearch: true, questions: true, imageModelId: "", borderRadius: 6 };
 export const MODES = [
   { id: "Build", hint: "Escreve e altera código quando você pede" },
   { id: "Plan", hint: "Pergunta e planeja, sem gerar código" },
